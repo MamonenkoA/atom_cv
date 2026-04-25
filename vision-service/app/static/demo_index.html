@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — Vision Demo</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(14, 20, 32, 0.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+    }
+    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand img { height: 22px; width: auto; display:block; }
+    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
+    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
+    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; font-weight: 650; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 1100px; margin: 22px auto; padding: 0 16px 26px; }
+    .hero { display:flex; gap: 16px; align-items:flex-start; justify-content:space-between; flex-wrap: wrap; }
+    .hero h1 { font-size: 18px; margin: 0; font-weight: 850; }
+    .hero p { margin: 10px 0 0; color:#b8c6df; max-width: 720px; line-height: 1.45; }
+    .grid { margin-top: 18px; display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 950px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(14, 20, 32, 0.72);
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .card h2 { font-size: 14px; margin: 0; font-weight: 800; }
+    .card p { margin: 8px 0 0; color:#9aa7be; font-size: 13px; line-height: 1.45; }
+    .card a {
+      display:inline-flex;
+      margin-top: 12px;
+      background: #2a5bff;
+      border: 1px solid #3a6bff;
+      color: white;
+      padding: 9px 12px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 750;
+      width: fit-content;
+    }
+    .card a.secondary { background: #101a2b; border-color: #26344d; color: #d6def0; font-weight: 700; }
+    .steps { margin-top: 18px; display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 950px) { .steps { grid-template-columns: 1fr; } }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color:#cdd7ea; white-space: pre-wrap; }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="brand">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">Vision Service Demo</div>
+        </div>
+      </div>
+      <nav>
+        <a href="/demo/people">People</a>
+        <a href="/demo/identify">Identify / Observe</a>
+        <a href="/demo/webcam">Webcam</a>
+        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Демо-панель AtomAI: ручная проверка known/unknown и observations[]</h1>
+        <p>Это лёгкий интерфейс поверх vision-service. Используйте его, чтобы завести сотрудников, проверить распознавание на фото и на вебкамере, и увидеть поток observations без спама.</p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1) People</h2>
+        <p>Создайте сотрудников и добавьте 2–3 фото на каждого. Можно дозаливать фото в существующего человека.</p>
+        <a href="/demo/people">Open People</a>
+      </div>
+      <div class="card">
+        <h2>2) Identify / Observe</h2>
+        <p>Загрузите тестовое изображение, запустите identify/observe и посмотрите bbox + observations[] в читаемом виде.</p>
+        <a href="/demo/identify">Open Identify</a>
+      </div>
+      <div class="card">
+        <h2>3) Webcam</h2>
+        <p>Запустите вебкамеру, включите observe-режим, проверьте anti-spam и при желании сделайте enroll “с камеры”.</p>
+        <a href="/demo/webcam">Open Webcam</a>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="card">
+        <h2>Быстрый сценарий</h2>
+        <p class="mono">1) People → Add person (2–3 фото)
+2) Identify → Run observe → убедиться, что known/unknown корректно
+3) Webcam → Start → смотреть оверлей и последние observations</p>
+      </div>
+      <div class="card">
+        <h2>Интеграция</h2>
+        <p>Для main project используйте единый контракт: <span class="mono">observations[]</span> (в /v1/observe и /v1/identify).</p>
+        <a class="secondary" href="/docs" target="_blank" rel="noreferrer">Open OpenAPI</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

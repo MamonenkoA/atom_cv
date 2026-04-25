@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — Identify / Observe</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(14, 20, 32, 0.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+    }
+    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand img { height: 22px; width: auto; display:block; }
+    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
+    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
+    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 1200px; margin: 16px auto; padding: 0 16px 24px; }
+    h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
+    @media (max-width: 950px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: rgba(14, 20, 32, 0.72); border: 1px solid rgba(159, 182, 255, 0.18); border-radius: 14px; padding: 14px; }
+    .muted { color: #9aa7be; font-size: 13px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    label { display: block; margin: 10px 0 6px; font-size: 13px; color: #b8c6df; }
+    input, select, button, textarea { font: inherit; }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(11, 18, 31, 0.72);
+      color: #e8edf7;
+    }
+    textarea { min-height: 76px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    input[type="file"] { width: 100%; }
+    button { background: #2a5bff; border: 1px solid #3a6bff; color: white; padding: 9px 12px; border-radius: 10px; cursor: pointer; font-weight: 650; }
+    button.secondary { background: rgba(16, 26, 43, 0.72); border-color: rgba(159, 182, 255, 0.18); color: #d6def0; font-weight: 650; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .canvasWrap { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; }
+    img, canvas { max-width: 100%; border-radius: 14px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); }
+    .status { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid #2a3a55; color: #b8c6df; }
+    .pill.ok { border-color: #1f6f3f; color: #7ee2a8; }
+    .pill.bad { border-color: #6f1f2b; color: #ffb4c0; }
+    .list { display:flex; flex-direction:column; gap:10px; }
+    .item { border:1px solid #1f2a3a; border-radius:12px; padding:10px; background:#0b121f; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color:#cdd7ea; }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="brand">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">Identify / Observe</div>
+        </div>
+      </div>
+      <nav>
+        <a href="/demo">Home</a>
+        <a href="/demo/people">People</a>
+        <a href="/demo/identify">Identify / Observe</a>
+        <a href="/demo/webcam">Webcam</a>
+        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card">
+        <div style="font-weight:650;">Test image</div>
+        <div class="muted">Загрузите изображение и запустите identify или observe</div>
+
+        <label>Image</label>
+        <input type="file" id="file" accept="image/*" />
+
+        <div class="row" style="margin-top:10px;">
+          <button id="btnIdentify">Run identify</button>
+          <button class="secondary" id="btnObserve">Run observe</button>
+          <button class="secondary" id="btnClear">Clear</button>
+        </div>
+
+        <div class="canvasWrap" style="margin-top:12px;">
+          <img id="preview" alt="" style="display:none; max-height:520px;" />
+          <canvas id="canvas" width="640" height="480" style="display:none; max-height:520px;"></canvas>
+        </div>
+
+        <div class="status" id="status">Ready.</div>
+      </section>
+
+      <section class="card">
+        <div style="font-weight:650;">Request params</div>
+        <div class="muted">Параметры одинаковые для /v1/identify и /v1/observe</div>
+
+        <label>camera_id</label>
+        <input type="text" id="camera_id" value="demo_cam_1" />
+
+        <label>zone_id</label>
+        <input type="text" id="zone_id" value="demo_zone" />
+
+        <label>source_id</label>
+        <input type="text" id="source_id" value="demo_ui" />
+
+        <label>job_id</label>
+        <input type="text" id="job_id" value="demo_job" />
+
+        <label>timestamp (optional)</label>
+        <input type="text" id="timestamp" placeholder="2026-04-25T10:15:23Z" />
+
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>min_similarity</label>
+            <input type="number" id="min_similarity" value="0.75" step="0.01" min="0" max="1" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label>match_mode</label>
+            <select id="match_mode">
+              <option value="best" selected>best</option>
+              <option value="mean">mean</option>
+            </select>
+          </div>
+        </div>
+
+        <label>emit_interval_ms</label>
+        <input type="number" id="emit_interval_ms" value="2000" min="0" step="100" />
+
+        <label>meta (JSON object as string)</label>
+        <textarea id="meta">{ "source": "demo_ui" }</textarea>
+
+        <div style="margin-top:14px; font-weight:650;">Result</div>
+        <div class="muted">observations[] читается так, как будет читать main project</div>
+
+        <div id="summary" style="margin-top:10px;"></div>
+        <div class="list" id="obsList" style="margin-top:10px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const btnIdentify = document.getElementById('btnIdentify');
+    const btnObserve = document.getElementById('btnObserve');
+    const btnClear = document.getElementById('btnClear');
+    const preview = document.getElementById('preview');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const status = document.getElementById('status');
+
+    const cameraId = document.getElementById('camera_id');
+    const zoneId = document.getElementById('zone_id');
+    const sourceId = document.getElementById('source_id');
+    const jobId = document.getElementById('job_id');
+    const timestamp = document.getElementById('timestamp');
+    const minSimilarity = document.getElementById('min_similarity');
+    const matchMode = document.getElementById('match_mode');
+    const emitIntervalMs = document.getElementById('emit_interval_ms');
+    const meta = document.getElementById('meta');
+
+    const summary = document.getElementById('summary');
+    const obsList = document.getElementById('obsList');
+
+    let imageFile = null;
+
+    function setStatus(t) { status.textContent = t; }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function drawBoxes(imgEl, items, observations) {
+      const w = imgEl.naturalWidth || imgEl.width;
+      const h = imgEl.naturalHeight || imgEl.height;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(imgEl, 0, 0, w, h);
+
+      const boxes = [];
+      if (Array.isArray(items) && items.length) {
+        for (const it of items) {
+          if (Array.isArray(it.bbox) && it.bbox.length === 4) {
+            boxes.push({ b: it.bbox, label: it.label || 'unknown', known: !!it.is_known, score: it.match_score });
+          } else if (it.bbox_norm) {
+            const bn = it.bbox_norm;
+            boxes.push({
+              b: [Math.round(bn.x1 * w), Math.round(bn.y1 * h), Math.round(bn.x2 * w), Math.round(bn.y2 * h)],
+              label: it.label || 'unknown',
+              known: !!it.is_known,
+              score: it.match_score
+            });
+          }
+        }
+      } else if (Array.isArray(observations) && observations.length) {
+        for (const ob of observations) {
+          if (Array.isArray(ob.bbox) && ob.bbox.length === 4) {
+            const p = ob.person || {};
+            const lbl = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
+            boxes.push({ b: ob.bbox, label: lbl, known: !!p.is_known, score: p.match_score });
+          }
+        }
+      }
+
+      for (const x of boxes) {
+        const [x1, y1, x2, y2] = x.b.map((v) => Number(v));
+        ctx.strokeStyle = x.known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        const t = x.score != null ? `${x.label} ${Number(x.score).toFixed(2)}` : String(x.label);
+        ctx.fillStyle = x.known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        ctx.font = '14px system-ui';
+        ctx.fillText(t, x1 + 4, Math.max(16, y1 - 6));
+      }
+
+      canvas.style.display = 'block';
+    }
+
+    function renderObservations(observations) {
+      obsList.innerHTML = '';
+      if (!Array.isArray(observations) || observations.length === 0) {
+        summary.innerHTML = '<span class="pill bad">no observations</span>';
+        return;
+      }
+      const known = observations.filter((o) => (o.person || {}).is_known).length;
+      const unknown = observations.length - known;
+      summary.innerHTML = `
+        <span class="pill ok">known: ${known}</span>
+        <span class="pill bad" style="margin-left:8px;">unknown: ${unknown}</span>
+        <span class="pill" style="margin-left:8px;">total: ${observations.length}</span>
+      `;
+      for (const o of observations.slice(0, 12)) {
+        const p = o.person || {};
+        const knownClass = p.is_known ? 'ok' : 'bad';
+        const lbl = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
+        const score = p.match_score == null ? '' : ` score=${Number(p.match_score).toFixed(2)}`;
+        const th = p.threshold_used == null ? '' : ` th=${Number(p.threshold_used).toFixed(2)}`;
+        obsList.innerHTML += `
+          <div class="item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <span class="pill ${knownClass}">${p.is_known ? 'known' : 'unknown'}</span>
+                <span class="pill" style="margin-left:6px;">${esc(lbl)}</span>
+              </div>
+              <div class="mono">${esc(o.timestamp || '')}</div>
+            </div>
+            <div class="mono" style="margin-top:8px;">
+              person_id=${esc(p.person_id || 'null')} unknown_id=${esc(p.unknown_id || 'null')}${score}${th}
+            </div>
+            <div class="mono" style="margin-top:6px;">
+              camera_id=${esc(o.camera_id || '')} zone_id=${esc(o.zone_id || '')} source_id=${esc(o.source_id || '')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function buildFormData() {
+      if (!imageFile) throw new Error('Select image first');
+      const fd = new FormData();
+      fd.append('file', imageFile, imageFile.name || 'image.jpg');
+      fd.append('camera_id', (cameraId.value || '').trim());
+      fd.append('zone_id', (zoneId.value || '').trim());
+      fd.append('source_id', (sourceId.value || '').trim());
+      fd.append('job_id', (jobId.value || '').trim());
+      fd.append('timestamp', (timestamp.value || '').trim());
+      fd.append('min_similarity', String(minSimilarity.value || '0.75'));
+      fd.append('match_mode', String(matchMode.value || 'best'));
+      fd.append('emit_interval_ms', String(emitIntervalMs.value || '2000'));
+      fd.append('meta', (meta.value || '').trim());
+      return fd;
+    }
+
+    async function run(endpoint) {
+      const fd = buildFormData();
+      if (endpoint === '/v1/identify') {
+        fd.append('max_items', '50');
+        fd.append('frame_stride', '1');
+      }
+      setStatus(`POST ${endpoint} ...`);
+      const r = await fetch(endpoint, { method: 'POST', body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`${endpoint} failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+      setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+      const obs = Array.isArray(data.observations) ? data.observations : [];
+      renderObservations(obs);
+      drawBoxes(preview, data.items || null, obs);
+    }
+
+    fileInput.addEventListener('change', () => {
+      const f = (fileInput.files || [])[0];
+      if (!f) return;
+      imageFile = f;
+      const url = URL.createObjectURL(f);
+      preview.src = url;
+      preview.style.display = 'block';
+      canvas.style.display = 'none';
+      setStatus('Image loaded.');
+    });
+
+    btnIdentify.addEventListener('click', () => run('/v1/identify').catch((e) => setStatus(String(e))));
+    btnObserve.addEventListener('click', () => run('/v1/observe').catch((e) => setStatus(String(e))));
+    btnClear.addEventListener('click', () => {
+      fileInput.value = '';
+      imageFile = null;
+      preview.removeAttribute('src');
+      preview.style.display = 'none';
+      canvas.style.display = 'none';
+      obsList.innerHTML = '';
+      summary.innerHTML = '';
+      setStatus('Cleared.');
+    });
+  </script>
+</body>
+</html>

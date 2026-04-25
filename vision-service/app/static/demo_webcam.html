@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — Webcam</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(14, 20, 32, 0.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+    }
+    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand img { height: 22px; width: auto; display:block; }
+    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
+    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
+    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 1200px; margin: 16px auto; padding: 0 16px 24px; }
+    h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
+    @media (max-width: 950px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: rgba(14, 20, 32, 0.72); border: 1px solid rgba(159, 182, 255, 0.18); border-radius: 14px; padding: 14px; }
+    .muted { color: #9aa7be; font-size: 13px; }
+    label { display:block; margin: 10px 0 6px; font-size: 13px; color: #b8c6df; }
+    input, select, button, textarea { font: inherit; }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(11, 18, 31, 0.72);
+      color: #e8edf7;
+    }
+    textarea { min-height: 76px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    button { background: #2a5bff; border: 1px solid #3a6bff; color: white; padding: 9px 12px; border-radius: 10px; cursor: pointer; font-weight: 650; }
+    button.secondary { background: rgba(16, 26, 43, 0.72); border-color: rgba(159, 182, 255, 0.18); color: #d6def0; font-weight: 650; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .videoWrap { position: relative; width: 100%; max-width: 860px; }
+    video { width: 100%; height: auto; border-radius: 14px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); }
+    canvas { width: 100%; height: auto; border-radius: 14px; border: 1px solid rgba(159, 182, 255, 0.18); position: absolute; left: 0; top: 0; background: transparent; pointer-events: none; }
+    .status { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid #2a3a55; color:#b8c6df; }
+    .pill.ok { border-color:#1f6f3f; color:#7ee2a8; }
+    .pill.bad { border-color:#6f1f2b; color:#ffb4c0; }
+    .list { display:flex; flex-direction:column; gap:10px; }
+    .item { border:1px solid #1f2a3a; border-radius:12px; padding:10px; background:#0b121f; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color:#cdd7ea; }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="brand">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">Webcam + Observe</div>
+        </div>
+      </div>
+      <nav>
+        <a href="/demo">Home</a>
+        <a href="/demo/people">People</a>
+        <a href="/demo/identify">Identify / Observe</a>
+        <a href="/demo/webcam">Webcam</a>
+        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card">
+        <div style="font-weight:650;">Webcam</div>
+        <div class="muted">Режим observe поверх вебкамеры. Anti-spam виден по редким обновлениям observations.</div>
+
+        <div class="row" style="margin-top:10px;">
+          <button id="btnStart">Start</button>
+          <button class="secondary" id="btnStop" disabled>Stop</button>
+          <button class="secondary" id="btnReloadPeople">Reload people</button>
+        </div>
+
+        <div class="videoWrap" style="margin-top:12px;">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="overlay"></canvas>
+        </div>
+
+        <div class="status" id="status">Camera is stopped.</div>
+      </section>
+
+      <section class="card">
+        <div style="font-weight:650;">Controls</div>
+        <div class="muted">Параметры observe и enrollment</div>
+
+        <label>camera_id</label>
+        <input type="text" id="camera_id" value="webcam_0" />
+
+        <label>zone_id</label>
+        <input type="text" id="zone_id" value="demo_zone" />
+
+        <label>source_id</label>
+        <input type="text" id="source_id" value="browser_webcam" />
+
+        <label>job_id</label>
+        <input type="text" id="job_id" value="webcam_demo" />
+
+        <label>emit_interval_ms</label>
+        <input type="number" id="emit_interval_ms" value="2000" min="0" step="100" />
+
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>min_similarity</label>
+            <input type="number" id="min_similarity" value="0.75" step="0.01" min="0" max="1" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label>match_mode</label>
+            <select id="match_mode">
+              <option value="best" selected>best</option>
+              <option value="mean">mean</option>
+            </select>
+          </div>
+        </div>
+
+        <label>meta (JSON object as string)</label>
+        <textarea id="meta">{ "source": "webcam_demo" }</textarea>
+
+        <div style="margin-top:14px; font-weight:650;">Enroll from webcam</div>
+        <div class="muted">Снимок кадра → enroll (новый или дозалив)</div>
+
+        <label>Mode</label>
+        <select id="enroll_mode">
+          <option value="new" selected>New person (by label)</option>
+          <option value="existing">Add samples to existing (by person_id)</option>
+        </select>
+
+        <div id="enroll_new">
+          <label>Label</label>
+          <input type="text" id="enroll_label" placeholder="Ivan Petrov" />
+        </div>
+
+        <div id="enroll_existing" style="display:none;">
+          <label>Existing person</label>
+          <select id="enroll_person"></select>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <button id="btnEnroll">Enroll from webcam</button>
+        </div>
+
+        <div style="margin-top:14px; font-weight:650;">Last observations</div>
+        <div id="summary" style="margin-top:8px;"></div>
+        <div class="list" id="obsList" style="margin-top:10px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const video = document.getElementById('video');
+    const overlay = document.getElementById('overlay');
+    const ctx = overlay.getContext('2d');
+    const status = document.getElementById('status');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const btnReloadPeople = document.getElementById('btnReloadPeople');
+
+    const cameraId = document.getElementById('camera_id');
+    const zoneId = document.getElementById('zone_id');
+    const sourceId = document.getElementById('source_id');
+    const jobId = document.getElementById('job_id');
+    const emitIntervalMs = document.getElementById('emit_interval_ms');
+    const minSimilarity = document.getElementById('min_similarity');
+    const matchMode = document.getElementById('match_mode');
+    const meta = document.getElementById('meta');
+
+    const enrollMode = document.getElementById('enroll_mode');
+    const enrollNew = document.getElementById('enroll_new');
+    const enrollExisting = document.getElementById('enroll_existing');
+    const enrollLabel = document.getElementById('enroll_label');
+    const enrollPerson = document.getElementById('enroll_person');
+    const btnEnroll = document.getElementById('btnEnroll');
+
+    const summary = document.getElementById('summary');
+    const obsList = document.getElementById('obsList');
+
+    let stream = null;
+    let timer = null;
+    let busy = false;
+    let people = [];
+    const lastObs = [];
+
+    function setStatus(t) { status.textContent = t; }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderPeopleSelect() {
+      enrollPerson.innerHTML = '';
+      for (const p of people) {
+        const opt = document.createElement('option');
+        opt.value = p.person_id;
+        const sc = p.sample_count == null ? '?' : p.sample_count;
+        opt.textContent = `${p.label} (${sc}) — ${p.person_id}`;
+        enrollPerson.appendChild(opt);
+      }
+    }
+
+    async function loadPeople() {
+      const r = await fetch('/v1/people');
+      if (!r.ok) throw new Error(`GET /v1/people failed: ${r.status}`);
+      const data = await r.json();
+      people = Array.isArray(data.people) ? data.people : [];
+      renderPeopleSelect();
+    }
+
+    enrollMode.addEventListener('change', () => {
+      if (enrollMode.value === 'existing') {
+        enrollNew.style.display = 'none';
+        enrollExisting.style.display = 'block';
+      } else {
+        enrollNew.style.display = 'block';
+        enrollExisting.style.display = 'none';
+      }
+    });
+
+    function renderObsList() {
+      obsList.innerHTML = '';
+      const obs = lastObs.slice(-10).reverse();
+      const known = obs.filter((o) => (o.person || {}).is_known).length;
+      const unknown = obs.length - known;
+      summary.innerHTML = `
+        <span class="pill ok">known: ${known}</span>
+        <span class="pill bad" style="margin-left:8px;">unknown: ${unknown}</span>
+        <span class="pill" style="margin-left:8px;">shown: ${obs.length}</span>
+      `;
+      for (const o of obs) {
+        const p = o.person || {};
+        const cls = p.is_known ? 'ok' : 'bad';
+        const label = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
+        const score = p.match_score == null ? '' : ` score=${Number(p.match_score).toFixed(2)}`;
+        obsList.innerHTML += `
+          <div class="item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <span class="pill ${cls}">${p.is_known ? 'known' : 'unknown'}</span>
+                <span class="pill" style="margin-left:6px;">${esc(label)}</span>
+              </div>
+              <div class="mono">${esc(o.timestamp || '')}</div>
+            </div>
+            <div class="mono" style="margin-top:8px;">person_id=${esc(p.person_id || 'null')} unknown_id=${esc(p.unknown_id || 'null')}${score}</div>
+          </div>
+        `;
+      }
+    }
+
+    function drawOverlay(observations) {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      overlay.width = w;
+      overlay.height = h;
+      ctx.clearRect(0, 0, w, h);
+      for (const o of observations) {
+        const b = o.bbox;
+        if (!Array.isArray(b) || b.length !== 4) continue;
+        const p = o.person || {};
+        ctx.strokeStyle = p.is_known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+        const label = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
+        const t = p.match_score != null ? `${label} ${Number(p.match_score).toFixed(2)}` : String(label);
+        ctx.fillStyle = p.is_known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        ctx.font = '14px system-ui';
+        ctx.fillText(t, b[0] + 4, Math.max(16, b[1] - 6));
+      }
+    }
+
+    function frameToBlob() {
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(video, 0, 0, w, h);
+      return new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.85));
+    }
+
+    async function postObserve() {
+      if (busy) return;
+      if (!stream) return;
+      busy = true;
+      try {
+        const blob = await frameToBlob();
+        if (!blob) return;
+        const fd = new FormData();
+        fd.append('file', blob, 'frame.jpg');
+        fd.append('camera_id', (cameraId.value || '').trim());
+        fd.append('zone_id', (zoneId.value || '').trim());
+        fd.append('source_id', (sourceId.value || '').trim());
+        fd.append('job_id', (jobId.value || '').trim());
+        fd.append('emit_interval_ms', String(emitIntervalMs.value || '2000'));
+        fd.append('min_similarity', String(minSimilarity.value || '0.75'));
+        fd.append('match_mode', String(matchMode.value || 'best'));
+        fd.append('meta', (meta.value || '').trim());
+        const r = await fetch('/v1/observe', { method: 'POST', body: fd });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          const obs = Array.isArray(data.observations) ? data.observations : [];
+          if (obs.length) {
+            for (const o of obs) lastObs.push(o);
+            while (lastObs.length > 50) lastObs.shift();
+          }
+          drawOverlay(obs);
+          renderObsList();
+          setStatus(`observe: ${obs.length} observations`);
+        } else {
+          setStatus(`observe error: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function start() {
+      await loadPeople().catch(() => {});
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+      setStatus('Camera started.');
+      timer = setInterval(() => postObserve().catch((e) => setStatus(String(e))), 350);
+    }
+
+    function stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      stream = null;
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      setStatus('Camera stopped.');
+    }
+
+    btnStart.addEventListener('click', () => start().catch((e) => setStatus(String(e))));
+    btnStop.addEventListener('click', () => stop());
+    btnReloadPeople.addEventListener('click', () => loadPeople().catch((e) => setStatus(String(e))));
+
+    btnEnroll.addEventListener('click', async () => {
+      if (!stream) {
+        setStatus('Start camera first.');
+        return;
+      }
+      await loadPeople().catch(() => {});
+      const blob = await frameToBlob();
+      if (!blob) return;
+      const fd = new FormData();
+      fd.append('file', blob, 'enroll.jpg');
+      if (enrollMode.value === 'existing') {
+        const pid = enrollPerson.value;
+        if (!pid) {
+          setStatus('Select existing person first.');
+          return;
+        }
+        fd.append('person_id', pid);
+      } else {
+        const lbl = (enrollLabel.value || '').trim();
+        if (!lbl) {
+          setStatus('Label is required for new person.');
+          return;
+        }
+        fd.append('label', lbl);
+      }
+      btnEnroll.disabled = true;
+      try {
+        const r = await fetch('/v1/people/enroll', { method: 'POST', body: fd });
+        const text = await r.text();
+        const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+        if (!r.ok) {
+          const detail = data ? JSON.stringify(data, null, 2) : text;
+          throw new Error(`Enroll failed: ${r.status}\n${detail}`);
+        }
+        setStatus(`Enroll OK:\n${data ? JSON.stringify(data, null, 2) : text}`);
+        await loadPeople();
+      } catch (e) {
+        setStatus(String(e));
+      } finally {
+        btnEnroll.disabled = false;
+      }
+    });
+
+    loadPeople().catch(() => {});
+  </script>
+</body>
+</html>

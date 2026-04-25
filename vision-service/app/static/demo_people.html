@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — People</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(14, 20, 32, 0.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+    }
+    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand img { height: 22px; width: auto; display:block; }
+    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
+    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
+    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 1100px; margin: 16px auto; padding: 0 16px 24px; }
+    h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: rgba(14, 20, 32, 0.72); border: 1px solid rgba(159, 182, 255, 0.18); border-radius: 14px; padding: 14px; }
+    .muted { color: #9aa7be; font-size: 13px; }
+    .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid #2a3a55; color: #b8c6df; }
+    .people { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 900px) { .people { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .people { grid-template-columns: 1fr; } }
+    .person { border: 1px solid rgba(159, 182, 255, 0.16); border-radius: 14px; padding: 12px; background: rgba(11, 18, 31, 0.72); }
+    .person .name { font-weight: 650; margin: 0 0 6px; }
+    .person code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cdd7ea; }
+    label { display: block; margin: 10px 0 6px; font-size: 13px; color: #b8c6df; }
+    input, select, button { font: inherit; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); color: #e8edf7; }
+    textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); color: #e8edf7; min-height: 72px; resize: vertical; }
+    input[type="file"] { width: 100%; }
+    button { background: #2a5bff; border: 1px solid #3a6bff; color: white; padding: 9px 12px; border-radius: 10px; cursor: pointer; font-weight: 650; }
+    button.secondary { background: rgba(16, 26, 43, 0.72); border-color: rgba(159, 182, 255, 0.18); color: #d6def0; font-weight: 650; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .status { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="brand">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">People / Enrollment</div>
+        </div>
+      </div>
+      <nav>
+        <a href="/demo">Home</a>
+        <a href="/demo/people">People</a>
+        <a href="/demo/identify">Identify / Observe</a>
+        <a href="/demo/webcam">Webcam</a>
+        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="font-weight:650;">People</div>
+            <div class="muted">Список известных людей из базы</div>
+          </div>
+          <button class="secondary" id="btnReload">Reload</button>
+        </div>
+        <div style="margin-top:12px;" id="people"></div>
+
+        <div style="margin-top:16px; padding-top:14px; border-top: 1px solid rgba(159, 182, 255, 0.14); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="font-weight:650;">Unknowns</div>
+            <div class="muted">Неизвестные люди, сгруппированные по embedding</div>
+          </div>
+          <button class="secondary" id="btnReloadUnknowns">Reload</button>
+        </div>
+        <div style="margin-top:12px;" id="unknowns"></div>
+      </section>
+
+      <section class="card">
+        <div style="font-weight:650;">Add / Update person</div>
+        <div class="muted">Загрузите 2–3 фото для создания нового человека или дозалейте фото в существующего</div>
+
+        <label>Mode</label>
+        <select id="mode" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid #26344d; background:#0b121f; color:#e8edf7;">
+          <option value="new" selected>New person (by label)</option>
+          <option value="existing">Add samples to existing (by person_id)</option>
+        </select>
+
+        <div id="newBox">
+          <label>Label</label>
+          <input type="text" id="newLabel" placeholder="Ivan Petrov" />
+        </div>
+
+        <div id="existingBox" style="display:none;">
+          <label>Existing person</label>
+          <select id="existingPerson" style="width:100%; padding:8px 10px; border-radius:10px; border:1px solid #26344d; background:#0b121f; color:#e8edf7;"></select>
+        </div>
+
+        <label>Photos (2–3 recommended)</label>
+        <input type="file" id="files" multiple accept="image/*" />
+
+        <div class="actions">
+          <button id="btnSubmit">Upload</button>
+          <button class="secondary" id="btnClear">Clear</button>
+        </div>
+
+        <div class="status" id="status">Ready.</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const elPeople = document.getElementById('people');
+    const elUnknowns = document.getElementById('unknowns');
+    const btnReload = document.getElementById('btnReload');
+    const btnReloadUnknowns = document.getElementById('btnReloadUnknowns');
+    const modeSel = document.getElementById('mode');
+    const newBox = document.getElementById('newBox');
+    const existingBox = document.getElementById('existingBox');
+    const existingPerson = document.getElementById('existingPerson');
+    const newLabel = document.getElementById('newLabel');
+    const filesInput = document.getElementById('files');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const btnClear = document.getElementById('btnClear');
+    const status = document.getElementById('status');
+
+    let cachedPeople = [];
+    let cachedUnknowns = [];
+
+    function setStatus(t) {
+      status.textContent = t;
+    }
+
+    function renderPeople(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        elPeople.innerHTML = '<div class="muted">Пока пусто. Добавьте первого человека справа.</div>';
+        return;
+      }
+      const cards = list.map((p) => {
+        const samples = p.sample_count == null ? '?' : String(p.sample_count);
+        return `
+          <div class="person">
+            <div class="name">${escapeHtml(p.label || 'unknown')}</div>
+            <div class="muted">person_id</div>
+            <code>${escapeHtml(p.person_id)}</code>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="pill">samples: ${samples}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      elPeople.innerHTML = `<div class="people">${cards}</div>`;
+    }
+
+    function renderPeopleSelect(list) {
+      existingPerson.innerHTML = '';
+      for (const p of list) {
+        const opt = document.createElement('option');
+        opt.value = p.person_id;
+        const sc = p.sample_count == null ? '?' : p.sample_count;
+        opt.textContent = `${p.label} (${sc}) — ${p.person_id}`;
+        existingPerson.appendChild(opt);
+      }
+    }
+
+    function renderUnknowns(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        elUnknowns.innerHTML = '<div class="muted">Пока нет unknown. Запусти Webcam → observe, чтобы сервис начал собирать неизвестных.</div>';
+        return;
+      }
+      const cards = list.map((u, idx) => {
+        const samples = u.sample_count == null ? '?' : String(u.sample_count);
+        const title = `Unknown #${idx + 1}`;
+        const p = u && u.profile ? u.profile : null;
+        const note = p && p.note ? String(p.note) : '';
+        const tags = p && Array.isArray(p.tags) ? p.tags.join(', ') : '';
+        const action = p && p.action ? String(p.action) : '';
+        return `
+          <div class="person">
+            <div class="name">${escapeHtml(title)}</div>
+            <div class="muted">unknown_id</div>
+            <code>${escapeHtml(u.unknown_id)}</code>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="pill">samples: ${samples}</span>
+              <span class="pill">last_seen: ${escapeHtml(u.last_seen || '')}</span>
+            </div>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <select data-uid="${escapeHtml(u.unknown_id)}" style="min-width: 240px; padding:8px 10px; border-radius:10px; border:1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); color:#e8edf7;">
+                ${(cachedPeople || []).map((p) => `<option value="${escapeHtml(p.person_id)}">${escapeHtml(p.label)} — ${escapeHtml(p.person_id)}</option>`).join('')}
+              </select>
+              <button class="secondary" data-action="view" data-uid="${escapeHtml(u.unknown_id)}">View</button>
+              <button class="secondary" data-action="merge" data-uid="${escapeHtml(u.unknown_id)}">Merge</button>
+              <button data-action="create" data-uid="${escapeHtml(u.unknown_id)}">Create person</button>
+              <button class="secondary" data-action="forget" data-uid="${escapeHtml(u.unknown_id)}">Forget</button>
+            </div>
+            <div style="margin-top:10px; display:grid; gap: 8px;">
+              <input type="text" data-field="tags" data-uid="${escapeHtml(u.unknown_id)}" placeholder="tags (e.g. vip, blacklist)" value="${escapeHtml(tags)}" />
+              <input type="text" data-field="action" data-uid="${escapeHtml(u.unknown_id)}" placeholder="action (e.g. alert)" value="${escapeHtml(action)}" />
+              <textarea data-field="note" data-uid="${escapeHtml(u.unknown_id)}" placeholder="note">${escapeHtml(note)}</textarea>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button class="secondary" data-action="saveProfile" data-uid="${escapeHtml(u.unknown_id)}">Save profile</button>
+              </div>
+            </div>
+            <div data-samples="${escapeHtml(u.unknown_id)}" style="margin-top:10px; display:none;"></div>
+          </div>
+        `;
+      }).join('');
+      elUnknowns.innerHTML = `<div class="people">${cards}</div>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    async function loadPeople() {
+      setStatus('Loading people...');
+      const r = await fetch('/v1/people');
+      if (!r.ok) throw new Error(`GET /v1/people failed: ${r.status}`);
+      const text = await r.text();
+      const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+      if (!data) throw new Error(`GET /v1/people returned non-JSON:\n${text}`);
+      cachedPeople = Array.isArray(data.people) ? data.people : [];
+      renderPeople(cachedPeople);
+      renderPeopleSelect(cachedPeople);
+      renderUnknowns(cachedUnknowns);
+      setStatus(`Loaded people: ${cachedPeople.length}`);
+    }
+
+    async function loadUnknowns() {
+      const r = await fetch('/v1/unknowns');
+      if (!r.ok) throw new Error(`GET /v1/unknowns failed: ${r.status}`);
+      const text = await r.text();
+      const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+      if (!data) throw new Error(`GET /v1/unknowns returned non-JSON:\n${text}`);
+      cachedUnknowns = Array.isArray(data.unknowns) ? data.unknowns : [];
+      renderUnknowns(cachedUnknowns);
+    }
+
+    async function loadUnknownSamples(uid) {
+      const r = await fetch(`/v1/unknowns/${encodeURIComponent(uid)}/samples`);
+      if (!r.ok) throw new Error(`GET /v1/unknowns/${uid}/samples failed: ${r.status}`);
+      const data = await r.json().catch(() => ({}));
+      const samples = Array.isArray(data.samples) ? data.samples : [];
+      return samples;
+    }
+
+    modeSel.addEventListener('change', () => {
+      const v = modeSel.value;
+      if (v === 'existing') {
+        newBox.style.display = 'none';
+        existingBox.style.display = 'block';
+      } else {
+        newBox.style.display = 'block';
+        existingBox.style.display = 'none';
+      }
+    });
+
+    btnReload.addEventListener('click', () => loadPeople().catch((e) => setStatus(String(e))));
+    btnReloadUnknowns.addEventListener('click', () => loadUnknowns().catch((e) => setStatus(String(e))));
+
+    btnClear.addEventListener('click', () => {
+      filesInput.value = '';
+      newLabel.value = '';
+      setStatus('Cleared.');
+    });
+
+    btnSubmit.addEventListener('click', async () => {
+      const files = Array.from(filesInput.files || []);
+      if (files.length === 0) {
+        setStatus('Select 2–3 photos first.');
+        return;
+      }
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f, f.name);
+
+      if (modeSel.value === 'existing') {
+        const pid = existingPerson.value;
+        if (!pid) {
+          setStatus('Select existing person first.');
+          return;
+        }
+        fd.append('person_id', pid);
+      } else {
+        const lbl = (newLabel.value || '').trim();
+        if (!lbl) {
+          setStatus('Label is required for new person.');
+          return;
+        }
+        fd.append('label', lbl);
+      }
+
+      btnSubmit.disabled = true;
+      try {
+        setStatus('Uploading...');
+        const r = await fetch('/v1/people/enroll', { method: 'POST', body: fd });
+        const text = await r.text();
+        const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+        if (!r.ok) {
+          const detail = data ? JSON.stringify(data, null, 2) : text;
+          throw new Error(`Enroll failed: ${r.status}\n${detail}`);
+        }
+        setStatus(`OK:\n${data ? JSON.stringify(data, null, 2) : text}`);
+        await loadPeople();
+      } catch (e) {
+        setStatus(String(e));
+      } finally {
+        btnSubmit.disabled = false;
+      }
+    });
+
+    elUnknowns.addEventListener('click', async (ev) => {
+      const t = ev.target;
+      if (!(t instanceof HTMLElement)) return;
+      const action = t.dataset.action;
+      const uid = t.dataset.uid;
+      if (!action || !uid) return;
+      try {
+        if (action === 'saveProfile') {
+          const noteEl = document.querySelector(`textarea[data-field="note"][data-uid="${CSS.escape(uid)}"]`);
+          const tagsEl = document.querySelector(`input[data-field="tags"][data-uid="${CSS.escape(uid)}"]`);
+          const actionEl = document.querySelector(`input[data-field="action"][data-uid="${CSS.escape(uid)}"]`);
+          const fd = new FormData();
+          fd.append('unknown_id', uid);
+          fd.append('note', noteEl && noteEl.value != null ? String(noteEl.value) : '');
+          fd.append('tags', tagsEl && tagsEl.value != null ? String(tagsEl.value) : '');
+          fd.append('action', actionEl && actionEl.value != null ? String(actionEl.value) : '');
+          setStatus('Saving profile...');
+          const r = await fetch('/v1/unknowns/profile', { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Save failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadUnknowns();
+          return;
+        }
+        if (action === 'merge') {
+          const sel = document.querySelector(`select[data-uid="${CSS.escape(uid)}"]`);
+          const pid = sel && sel.value ? String(sel.value) : '';
+          if (!pid) throw new Error('Select a person to merge into first.');
+          const fd = new FormData();
+          fd.append('unknown_id', uid);
+          fd.append('person_id', pid);
+          setStatus('Assigning unknown → existing person...');
+          const r = await fetch('/v1/unknowns/assign', { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Assign failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadPeople();
+          await loadUnknowns();
+          return;
+        }
+        if (action === 'create') {
+          const lbl = (prompt('Label для нового человека', '') || '').trim();
+          if (!lbl) return;
+          const fd = new FormData();
+          fd.append('unknown_id', uid);
+          fd.append('label', lbl);
+          setStatus('Assigning unknown → new person...');
+          const r = await fetch('/v1/unknowns/assign', { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Assign failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadPeople();
+          await loadUnknowns();
+          return;
+        }
+        if (action === 'forget') {
+          const ok = confirm('Удалить unknown кластер?');
+          if (!ok) return;
+          const fd = new FormData();
+          fd.append('unknown_id', uid);
+          setStatus('Deleting unknown...');
+          const r = await fetch('/v1/unknowns/forget', { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Delete failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadUnknowns();
+          return;
+        }
+        if (action === 'view') {
+          const box = document.querySelector(`div[data-samples="${CSS.escape(uid)}"]`);
+          if (!box) return;
+          const isOpen = box.style.display !== 'none';
+          if (isOpen) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+          }
+          setStatus('Loading unknown samples...');
+          const samples = await loadUnknownSamples(uid);
+          if (!samples.length) {
+            box.style.display = 'block';
+            box.innerHTML = '<div class="muted">Нет снимков. Запусти Webcam → observe и подожди пару секунд.</div>';
+            setStatus('No samples.');
+            return;
+          }
+          const thumbs = samples.slice(0, 9).map((s) => `
+            <a href="${esc(s.url)}" target="_blank" rel="noreferrer" style="display:block;">
+              <img src="${esc(s.url)}" alt="" style="width: 100%; height: 92px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18);" />
+            </a>
+          `).join('');
+          box.style.display = 'block';
+          box.innerHTML = `
+            <div class="muted" style="margin-bottom:8px;">Последние снимки (клик — открыть)</div>
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">${thumbs}</div>
+          `;
+          setStatus(`Loaded samples: ${samples.length}`);
+          return;
+        }
+      } catch (e) {
+        setStatus(String(e));
+      }
+    });
+
+    Promise.all([loadPeople(), loadUnknowns()]).catch((e) => setStatus(String(e)));
+  </script>
+</body>
+</html>

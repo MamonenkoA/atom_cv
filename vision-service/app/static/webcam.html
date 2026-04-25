@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vision — камера и подсчёт людей</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; background: #111; color: #e8e8e8; }
+    body { max-width: 1000px; margin: 1rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.25rem; font-weight: 600; }
+    h2 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #ccc; }
+    .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+    video, canvas { max-width: 100%; background: #000; border-radius: 8px; }
+    canvas { display: block; }
+    .panel { background: #1e1e1e; padding: 1rem; border-radius: 8px; flex: 1; min-width: 260px; }
+    label { display: block; margin: 0.5rem 0 0.25rem; font-size: 0.85rem; color: #aaa; }
+    button, select, input[type="text"] {
+      margin: 0.25rem 0.5rem 0.25rem 0;
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #eee;
+      cursor: pointer;
+    }
+    input[type="text"] { cursor: text; width: 100%; max-width: 220px; box-sizing: border-box; }
+    input[type="range"] { width: 100%; max-width: 280px; }
+    button.primary { background: #2563eb; border-color: #3b82f6; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 0.85rem; color: #888; margin-top: 0.75rem; white-space: pre-wrap; }
+    .hint { font-size: 0.8rem; color: #666; margin-top: 0.75rem; line-height: 1.45; }
+    .big { font-size: 1.35rem; font-weight: 700; color: #4ade80; margin: 0.35rem 0 0; }
+    .count-line strong { font-size: 1.5rem; }
+    .check { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
+    .check input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Тест камеры → YOLO</h1>
+  <p>Только <strong>люди</strong> (класс COCO <code>0</code>) и подсчёт пересечений линии. Если камера <strong>низко и горизонтально</strong>, а люди идут <strong>слева направо и справа налево</strong>, выберите <strong>вертикальную линию</strong> — будут два счётчика по направлениям.</p>
+
+  <div class="row">
+    <div class="panel" style="flex: 2; min-width: 320px;">
+      <video id="cam" playsinline autoplay muted width="640" height="480"></video>
+      <canvas id="out" width="640" height="480"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Классы (что детектировать)</h2>
+      <div class="check">
+        <input type="checkbox" id="onlyPeople" checked />
+        <label for="onlyPeople" style="margin:0">Только люди (класс 0), остальное не считать</label>
+      </div>
+      <label>Свой фильтр классов (если галочка выключена)</label>
+      <input type="text" id="classFilter" placeholder="пусто = все 80 классов COCO" />
+      <p class="hint">Формат как в API: <code>class_filter</code> — список индексов через запятую, например <code>0</code> или <code>0,2,5</code>. При включённой галочке «только люди» поле игнорируется.</p>
+
+      <h2>Запрос к сервису</h2>
+      <label>Режим</label>
+      <select id="task">
+        <option value="detect" selected>detect</option>
+        <option value="track">track</option>
+      </select>
+      <label>Интервал кадров (мс)</label>
+      <select id="interval">
+        <option value="500">500</option>
+        <option value="333" selected>333</option>
+        <option value="200">200</option>
+        <option value="100">100</option>
+      </select>
+
+      <h2>Подсчёт «прошло» по линии</h2>
+      <div class="check">
+        <input type="checkbox" id="countEnabled" />
+        <label for="countEnabled" style="margin:0">Считать пересечения (центр бокса человека)</label>
+      </div>
+      <label>Ориентация линии</label>
+      <select id="lineOrient">
+        <option value="vertical" selected>Вертикальная — люди идут влево/вправо (низкая камера)</option>
+        <option value="horizontal">Горизонтальная — пересечение сверху/снизу по кадру</option>
+      </select>
+      <label id="linePosLabel">Положение линии (доля ширины кадра, слева 0 — справа 1)</label>
+      <input type="range" id="linePos" min="0.08" max="0.92" step="0.01" value="0.5" />
+      <span id="linePosVal">0.50</span>
+      <p class="count-line big"><span id="lblA">Слева → направо</span>: <strong id="valA">0</strong></p>
+      <p class="count-line big"><span id="lblB">Справа → налево</span>: <strong id="valB">0</strong></p>
+      <button type="button" id="btnResetCount">Сбросить оба счётчика</button>
+
+      <div style="margin-top: 1rem;">
+        <button type="button" class="primary" id="btnStart">Камера и анализ</button>
+        <button type="button" id="btnStop" disabled>Стоп</button>
+      </div>
+      <div class="status" id="status">Камера выключена.</div>
+      <div class="hint">
+        Вертикальная линия: одновременно считаются оба направления (слева направо и справа налево). Ползунок — где линия по ширине кадра. Горизонтальная линия — счётчики «сверху вниз» и «снизу вверх». Гистерезис у линии снижает дребезг. Для продакшена позже лучше поток на сервере с одним трекером.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('cam');
+    const canvas = document.getElementById('out');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const taskSel = document.getElementById('task');
+    const intervalSel = document.getElementById('interval');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const onlyPeople = document.getElementById('onlyPeople');
+    const classFilterInput = document.getElementById('classFilter');
+    const countEnabled = document.getElementById('countEnabled');
+    const lineOrient = document.getElementById('lineOrient');
+    const linePosRange = document.getElementById('linePos');
+    const linePosVal = document.getElementById('linePosVal');
+    const linePosLabel = document.getElementById('linePosLabel');
+    const lblA = document.getElementById('lblA');
+    const lblB = document.getElementById('lblB');
+    const valA = document.getElementById('valA');
+    const valB = document.getElementById('valB');
+    const btnResetCount = document.getElementById('btnResetCount');
+
+    let stream = null;
+    let timer = null;
+    let busy = false;
+
+    /** @type {{ cx: number, cy: number, box: object, id: number }[]} */
+    let prevSubjects = [];
+    let nextClientId = 1;
+    /** @type {Map<number, 'neg'|'pos'|null>} — слева/сверху vs справа/снизу относительно линии */
+    const lineState = new Map();
+    let crossA = 0;
+    let crossB = 0;
+    const HYST = 0.03;
+
+    function setStatus(t) {
+      statusEl.textContent = t;
+    }
+
+    function iouNorm(a, b) {
+      const x1 = Math.max(a.x1, b.x1), y1 = Math.max(a.y1, b.y1);
+      const x2 = Math.min(a.x2, b.x2), y2 = Math.min(a.y2, b.y2);
+      const iw = Math.max(0, x2 - x1), ih = Math.max(0, y2 - y1);
+      const inter = iw * ih;
+      const ua =
+        (a.x2 - a.x1) * (a.y2 - a.y1) +
+        (b.x2 - b.x1) * (b.y2 - b.y1) -
+        inter;
+      return ua > 1e-8 ? inter / ua : 0;
+    }
+
+    /**
+     * @param {object[]} detections
+     * @returns {{ cx: number, cy: number, box: object, id: number }[]}
+     */
+    function assignClientIds(detections) {
+      const curr = detections.map((d) => {
+        const b = d.bbox_norm;
+        return {
+          cx: (b.x1 + b.x2) / 2,
+          cy: (b.y1 + b.y2) / 2,
+          box: b,
+          id: -1,
+        };
+      });
+      const usedPrev = new Set();
+      for (const c of curr) {
+        let best = -1;
+        let bestIou = 0.2;
+        for (let i = 0; i < prevSubjects.length; i++) {
+          if (usedPrev.has(i)) continue;
+          const p = prevSubjects[i];
+          const v = iouNorm(c.box, p.box);
+          if (v > bestIou) {
+            bestIou = v;
+            best = i;
+          }
+        }
+        if (best >= 0) {
+          c.id = prevSubjects[best].id;
+          usedPrev.add(best);
+        } else {
+          c.id = nextClientId++;
+        }
+      }
+      prevSubjects = curr.map((x) => ({ cx: x.cx, cy: x.cy, box: x.box, id: x.id }));
+      return curr;
+    }
+
+    /**
+     * @param {'vertical'|'horizontal'} orient
+     * @param {number} linePos 0..1 (доля ширины или высоты)
+     */
+    function zoneFromLine(s, orient, linePos) {
+      if (orient === 'vertical') {
+        const cx = s.cx;
+        if (cx < linePos - HYST) return 'neg';
+        if (cx > linePos + HYST) return 'pos';
+        return null;
+      }
+      const cy = s.cy;
+      if (cy < linePos - HYST) return 'neg';
+      if (cy > linePos + HYST) return 'pos';
+      return null;
+    }
+
+    function updateLineCrossing(subjects, orient, linePos) {
+      if (!countEnabled.checked) return;
+      for (const s of subjects) {
+        const z = zoneFromLine(s, orient, linePos);
+        const prev = lineState.get(s.id);
+        if (z === null) continue;
+        if (prev == null) {
+          lineState.set(s.id, z);
+          continue;
+        }
+        if (prev === 'neg' && z === 'pos') crossA++;
+        else if (prev === 'pos' && z === 'neg') crossB++;
+        lineState.set(s.id, z);
+      }
+      const alive = new Set(subjects.map((x) => x.id));
+      for (const k of lineState.keys()) {
+        if (!alive.has(k)) lineState.delete(k);
+      }
+      valA.textContent = String(crossA);
+      valB.textContent = String(crossB);
+    }
+
+    function drawCountLine(w, h, orient, linePos) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      if (orient === 'vertical') {
+        const x = linePos * w;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
+        ctx.font = '13px system-ui';
+        ctx.fillText('линия подсчёта', Math.min(x + 6, w - 120), 18);
+      } else {
+        const y = linePos * h;
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
+        ctx.font = '13px system-ui';
+        ctx.fillText('линия подсчёта', 8, Math.max(14, y - 6));
+      }
+      ctx.restore();
+    }
+
+    function refreshLineUi() {
+      const vert = lineOrient.value === 'vertical';
+      linePosLabel.textContent = vert
+        ? 'Положение линии (доля ширины кадра, слева 0 — справа 1)'
+        : 'Положение линии (доля высоты кадра, сверху 0 — снизу 1)';
+      lblA.textContent = vert ? 'Слева → направо' : 'Сверху → вниз';
+      lblB.textContent = vert ? 'Справа → налево' : 'Снизу → вверх';
+    }
+
+    function drawBoxes(detections, w, h) {
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2;
+      ctx.font = '14px system-ui';
+      for (const d of detections) {
+        const b = d.bbox_norm;
+        const x1 = b.x1 * w, y1 = b.y1 * h, x2 = b.x2 * w, y2 = b.y2 * h;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        const tid = d.track_id != null ? ' #' + d.track_id : '';
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        const label = d.class_name + ' ' + (d.confidence * 100).toFixed(0) + '%' + tid;
+        const tw = ctx.measureText(label).width + 8;
+        ctx.fillRect(x1, y1 - 20, tw, 20);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x1 + 4, y1 - 5);
+      }
+    }
+
+    linePosRange.addEventListener('input', () => {
+      linePosVal.textContent = Number(linePosRange.value).toFixed(2);
+    });
+    linePosVal.textContent = Number(linePosRange.value).toFixed(2);
+    lineOrient.addEventListener('change', refreshLineUi);
+    refreshLineUi();
+
+    btnResetCount.addEventListener('click', () => {
+      crossA = 0;
+      crossB = 0;
+      lineState.clear();
+      valA.textContent = '0';
+      valB.textContent = '0';
+    });
+
+    async function inferOnce() {
+      if (busy || !stream) return;
+      busy = true;
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (!w || !h) {
+        busy = false;
+        return;
+      }
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(video, 0, 0, w, h);
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.82)
+      );
+      if (!blob) {
+        busy = false;
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', blob, 'frame.jpg');
+      fd.append('task', taskSel.value);
+      if (onlyPeople.checked) fd.append('class_filter', '0');
+      else {
+        const cf = classFilterInput.value.trim();
+        if (cf) fd.append('class_filter', cf);
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await fetch('/v1/infer', { method: 'POST', body: fd });
+        const dt = Math.round(performance.now() - t0);
+        const data = await res.json();
+        if (!res.ok) {
+          setStatus('Ошибка ' + res.status + ': ' + (data.detail || data.error || JSON.stringify(data)));
+          ctx.drawImage(video, 0, 0, w, h);
+          busy = false;
+          return;
+        }
+        const dets = data.detections || [];
+        ctx.drawImage(video, 0, 0, w, h);
+        const linePos = parseFloat(linePosRange.value);
+        const orient = lineOrient.value;
+        const subjects = assignClientIds(dets);
+        updateLineCrossing(subjects, orient, linePos);
+        drawBoxes(dets, w, h);
+        if (countEnabled.checked) drawCountLine(w, h, orient, linePos);
+        setStatus(
+          'OK ' + dt + ' мс · в кадре: ' + dets.length + ' · ' + (data.model_name || '')
+        );
+      } catch (e) {
+        setStatus('Сеть: ' + e.message);
+        ctx.drawImage(video, 0, 0, w, h);
+      }
+      busy = false;
+    }
+
+    function tickLoop() {
+      const ms = parseInt(intervalSel.value, 10) || 333;
+      if (timer) clearInterval(timer);
+      timer = setInterval(inferOnce, ms);
+    }
+
+    btnStart.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        video.srcObject = stream;
+        await video.play();
+        btnStart.disabled = true;
+        btnStop.disabled = false;
+        prevSubjects = [];
+        lineState.clear();
+        crossA = 0;
+        crossB = 0;
+        valA.textContent = '0';
+        valB.textContent = '0';
+        setStatus('Камера включена…');
+        tickLoop();
+        inferOnce();
+      } catch (e) {
+        setStatus('Камера: ' + e.message);
+      }
+    });
+
+    btnStop.addEventListener('click', () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      prevSubjects = [];
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      setStatus('Остановлено.');
+    });
+
+    intervalSel.addEventListener('change', () => {
+      if (stream && timer) tickLoop();
+    });
+  </script>
+</body>
+</html>
