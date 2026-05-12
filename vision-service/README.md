@@ -9,6 +9,59 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8002 --reload
 
 OpenAPI: http://127.0.0.1:8002/docs
 
+Demo UI: http://127.0.0.1:8002/demo
+
+### Local data collection pilot (IP camera + laptop)
+Цель: ноутбук в той же локальной сети подключается к одной IP-камере, автоматически получает кадры, собирает кандидатов (temporary people), копит качественные webp-снимки и затем позволяет вручную разметить сотрудников.
+
+Как работать оператору:
+- `/demo/webcam` → заполнить `snapshot_url` (HTTP endpoint кадра) → `Save config` → `Start collect`.
+- `/demo/people` → `Collected candidates` → `Open` (фото), `Save label` (first_name/last_name/job_title), `Merge`, `Reject`.
+- Экспорт: `/demo/people` → Export JSON/CSV (или прямые ссылки ниже).
+
+Где лежат файлы:
+- Storage root: `vision-service\data\collected_people\`
+- Структура: `collected_people/<candidate_id>/samples/*.webp` + `collected_people/<candidate_id>/profile.json`
+
+Конфигурация камеры (минимум):
+- Через UI: `/demo/webcam` → `snapshot_url` (+ optional username/password) → `Save config`
+- В UI доступны параметры:
+  - `camera_id`
+  - `poll_interval_ms`, `fps_limit`
+  - `timeout_ms`
+  - `reconnect_backoff_ms`
+- Диагностика (в UI без консоли):
+  - `connection_state` (connected/reconnecting/disconnected)
+  - `last_frame_at`, `last_error`
+  - `frames_received / frames_failed / frames_processed`
+  - `collect running/stopped` + counters сессии (new_candidates/saved_total/rejected_*)
+- Быстрая проверка URL без запуска сессии: кнопка `Test snapshot` (делает одиночный запрос кадра).
+- Через переменные окружения:
+  - `IPCAM_SNAPSHOT_URL`
+  - `IPCAM_USER`, `IPCAM_PASS`
+  - `IPCAM_POLL_INTERVAL_MS`, `IPCAM_FPS_LIMIT`
+  - `IPCAM_TIMEOUT_MS`, `IPCAM_RECONNECT_BACKOFF_MS`
+
+Если камера не отвечает:
+- Проверьте, что `snapshot_url` открывается с ноутбука в браузере и возвращает JPEG/PNG кадр.
+- Нажмите `Test snapshot` и смотрите `last_error` (HTTP код/timeout/decode failed).
+- При временных обрывах будет `reconnecting`; после исправления URL можно снова нажать `Start collect` без рестарта сервиса.
+- Конфиг сохраняется в `vision-service\data\ipcam_config.json` и остаётся редактируемым.
+
+Статусы кандидата:
+- `unlabeled` — без разметки
+- `labeled` — заполнены first/last/job
+- `rejected` — мусор/ложный детект, в матчинг не участвует
+- `merged` — объединён в другого кандидата (`merged_into`)
+
+Экспорт (для переноса в main project):
+- JSON: `GET /v1/candidates_export?only=all|labeled`
+- CSV: `GET /v1/candidates_export.csv?only=all|labeled`
+
+Ограничения пилота:
+- Это не production attendance analytics и не CRM; сбор ориентирован на датасет для последующей разметки.
+- Face bbox делается локальным детектором, качество зависит от освещения/ракурса.
+
 ### Integration contract (main project)
 Единый контракт для интеграции — это `observations[]`.
 

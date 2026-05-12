@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AtomAI — Webcam</title>
+  <title>AtomAI — IP Camera</title>
   <link rel="icon" href="/favicon.ico" />
   <style>
     :root {
@@ -69,14 +69,14 @@
         <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
         <div>
           <div class="title">AtomAI</div>
-          <div class="sub">Webcam + Observe</div>
+          <div class="sub">IP camera + Collect</div>
         </div>
       </div>
       <nav>
         <a href="/demo">Home</a>
         <a href="/demo/people">People</a>
         <a href="/demo/identify">Identify / Observe</a>
-        <a href="/demo/webcam">Webcam</a>
+        <a href="/demo/webcam">IP Camera</a>
         <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
       </nav>
     </div>
@@ -85,122 +85,116 @@
   <main>
     <div class="grid">
       <section class="card">
-        <div style="font-weight:650;">Webcam</div>
-        <div class="muted">Режим observe поверх вебкамеры. Anti-spam виден по редким обновлениям observations.</div>
+        <div style="font-weight:650;">IP Camera</div>
+        <div class="muted">Подключение к одной IP-камере в локальной сети и автоматический collect без ручной подачи кадров.</div>
 
         <div class="row" style="margin-top:10px;">
-          <button id="btnStart">Start</button>
+          <button id="btnStart">Start collect</button>
           <button class="secondary" id="btnStop" disabled>Stop</button>
-          <button class="secondary" id="btnReloadPeople">Reload people</button>
+          <button class="secondary" id="btnReloadPeople">Reload status</button>
         </div>
 
         <div class="videoWrap" style="margin-top:12px;">
-          <video id="video" playsinline autoplay muted></video>
+          <img id="frame" alt="" style="width:100%; height:auto; border-radius:14px; border: 1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72);" />
           <canvas id="overlay"></canvas>
         </div>
 
-        <div class="status" id="status">Camera is stopped.</div>
+        <div class="status" id="status">Collector is stopped.</div>
       </section>
 
       <section class="card">
-        <div style="font-weight:650;">Controls</div>
-        <div class="muted">Параметры observe и enrollment</div>
+        <div style="font-weight:650;">Settings</div>
+        <div class="muted">Настройки источника (snapshot URL) и статус подключения.</div>
 
         <label>camera_id</label>
-        <input type="text" id="camera_id" value="webcam_0" />
+        <input type="text" id="camera_id" value="ipcam_1" />
 
-        <label>zone_id</label>
-        <input type="text" id="zone_id" value="demo_zone" />
+        <label>camera_name</label>
+        <input type="text" id="camera_name" value="IP Camera" />
 
-        <label>source_id</label>
-        <input type="text" id="source_id" value="browser_webcam" />
+        <label>source_type</label>
+        <select id="source_type">
+          <option value="snapshot" selected>snapshot (HTTP)</option>
+          <option value="rtsp">rtsp</option>
+        </select>
 
-        <label>job_id</label>
-        <input type="text" id="job_id" value="webcam_demo" />
-
-        <label>emit_interval_ms</label>
-        <input type="number" id="emit_interval_ms" value="2000" min="0" step="100" />
+        <label>snapshot_url</label>
+        <input type="text" id="snapshot_url" placeholder="http://192.168.1.50/snapshot.jpg" />
 
         <div class="row">
           <div style="flex:1; min-width:160px;">
-            <label>min_similarity</label>
-            <input type="number" id="min_similarity" value="0.75" step="0.01" min="0" max="1" />
+            <label>username</label>
+            <input type="text" id="username" placeholder="optional" />
           </div>
           <div style="flex:1; min-width:160px;">
-            <label>match_mode</label>
-            <select id="match_mode">
-              <option value="best" selected>best</option>
-              <option value="mean">mean</option>
-            </select>
+            <label>password</label>
+            <input type="text" id="password" placeholder="optional" />
           </div>
         </div>
 
-        <label>meta (JSON object as string)</label>
-        <textarea id="meta">{ "source": "webcam_demo" }</textarea>
-
-        <div style="margin-top:14px; font-weight:650;">Enroll from webcam</div>
-        <div class="muted">Снимок кадра → enroll (новый или дозалив)</div>
-
-        <label>Mode</label>
-        <select id="enroll_mode">
-          <option value="new" selected>New person (by label)</option>
-          <option value="existing">Add samples to existing (by person_id)</option>
-        </select>
-
-        <div id="enroll_new">
-          <label>Label</label>
-          <input type="text" id="enroll_label" placeholder="Ivan Petrov" />
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>poll_interval_ms</label>
+            <input type="number" id="poll_interval_ms" value="1000" min="50" step="50" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label>fps_limit</label>
+            <input type="number" id="fps_limit" value="2.0" min="0.1" step="0.1" />
+          </div>
         </div>
 
-        <div id="enroll_existing" style="display:none;">
-          <label>Existing person</label>
-          <select id="enroll_person"></select>
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>timeout_ms</label>
+            <input type="number" id="timeout_ms" value="2500" min="200" step="100" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label>reconnect_backoff_ms</label>
+            <input type="number" id="reconnect_backoff_ms" value="1500" min="100" step="100" />
+          </div>
         </div>
 
         <div class="row" style="margin-top:10px;">
-          <button id="btnEnroll">Enroll from webcam</button>
+          <button class="secondary" id="btnSaveConfig">Save config</button>
+          <button class="secondary" id="btnTestSnapshot">Test snapshot</button>
         </div>
 
-        <div style="margin-top:14px; font-weight:650;">Last observations</div>
-        <div id="summary" style="margin-top:8px;"></div>
-        <div class="list" id="obsList" style="margin-top:10px;"></div>
+        <div style="margin-top:14px; font-weight:650;">Last collected samples</div>
+        <div id="colSummary" style="margin-top:8px;"></div>
+        <div class="list" id="colList" style="margin-top:10px;"></div>
       </section>
     </div>
   </main>
 
   <script>
-    const video = document.getElementById('video');
+    const video = null;
+    const frame = document.getElementById('frame');
     const overlay = document.getElementById('overlay');
     const ctx = overlay.getContext('2d');
     const status = document.getElementById('status');
     const btnStart = document.getElementById('btnStart');
     const btnStop = document.getElementById('btnStop');
     const btnReloadPeople = document.getElementById('btnReloadPeople');
+    const btnSaveConfig = document.getElementById('btnSaveConfig');
 
     const cameraId = document.getElementById('camera_id');
-    const zoneId = document.getElementById('zone_id');
-    const sourceId = document.getElementById('source_id');
-    const jobId = document.getElementById('job_id');
-    const emitIntervalMs = document.getElementById('emit_interval_ms');
-    const minSimilarity = document.getElementById('min_similarity');
-    const matchMode = document.getElementById('match_mode');
-    const meta = document.getElementById('meta');
+    const cameraName = document.getElementById('camera_name');
+    const sourceType = document.getElementById('source_type');
+    const snapshotUrl = document.getElementById('snapshot_url');
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    const pollIntervalMs = document.getElementById('poll_interval_ms');
+    const fpsLimit = document.getElementById('fps_limit');
+    const timeoutMs = document.getElementById('timeout_ms');
+    const reconnectBackoffMs = document.getElementById('reconnect_backoff_ms');
+    const btnTestSnapshot = document.getElementById('btnTestSnapshot');
 
-    const enrollMode = document.getElementById('enroll_mode');
-    const enrollNew = document.getElementById('enroll_new');
-    const enrollExisting = document.getElementById('enroll_existing');
-    const enrollLabel = document.getElementById('enroll_label');
-    const enrollPerson = document.getElementById('enroll_person');
-    const btnEnroll = document.getElementById('btnEnroll');
+    const colSummary = document.getElementById('colSummary');
+    const colList = document.getElementById('colList');
 
-    const summary = document.getElementById('summary');
-    const obsList = document.getElementById('obsList');
-
-    let stream = null;
     let timer = null;
-    let busy = false;
-    let people = [];
-    const lastObs = [];
+    const lastCollected = [];
+    let lastCollectStats = null;
 
     function setStatus(t) { status.textContent = t; }
 
@@ -208,204 +202,186 @@
       return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
-    function renderPeopleSelect() {
-      enrollPerson.innerHTML = '';
-      for (const p of people) {
-        const opt = document.createElement('option');
-        opt.value = p.person_id;
-        const sc = p.sample_count == null ? '?' : p.sample_count;
-        opt.textContent = `${p.label} (${sc}) — ${p.person_id}`;
-        enrollPerson.appendChild(opt);
+ 
+
+    function renderCollected() {
+      colList.innerHTML = '';
+      const items = lastCollected.slice(-12).reverse();
+      if (!items.length) {
+        colSummary.innerHTML = '<span class="pill bad">no collected samples</span>';
+        return;
       }
-    }
-
-    async function loadPeople() {
-      const r = await fetch('/v1/people');
-      if (!r.ok) throw new Error(`GET /v1/people failed: ${r.status}`);
-      const data = await r.json();
-      people = Array.isArray(data.people) ? data.people : [];
-      renderPeopleSelect();
-    }
-
-    enrollMode.addEventListener('change', () => {
-      if (enrollMode.value === 'existing') {
-        enrollNew.style.display = 'none';
-        enrollExisting.style.display = 'block';
-      } else {
-        enrollNew.style.display = 'block';
-        enrollExisting.style.display = 'none';
-      }
-    });
-
-    function renderObsList() {
-      obsList.innerHTML = '';
-      const obs = lastObs.slice(-10).reverse();
-      const known = obs.filter((o) => (o.person || {}).is_known).length;
-      const unknown = obs.length - known;
-      summary.innerHTML = `
-        <span class="pill ok">known: ${known}</span>
-        <span class="pill bad" style="margin-left:8px;">unknown: ${unknown}</span>
-        <span class="pill" style="margin-left:8px;">shown: ${obs.length}</span>
+      const uniq = new Set(items.map((x) => x.candidate_id));
+      const st = lastCollectStats || {};
+      const newC = st.new_candidates_session != null ? Number(st.new_candidates_session) : null;
+      const rejQ = st.rejected_quality != null ? Number(st.rejected_quality) : null;
+      const rejD = st.rejected_duplicate != null ? Number(st.rejected_duplicate) : null;
+      const savedT = st.saved != null ? Number(st.saved) : null;
+      colSummary.innerHTML = `
+        <span class="pill ok">saved: ${items.length}</span>
+        <span class="pill" style="margin-left:8px;">candidates: ${uniq.size}</span>
+        ${savedT != null ? `<span class="pill" style="margin-left:8px;">saved_total: ${savedT}</span>` : ''}
+        ${newC != null ? `<span class="pill ok" style="margin-left:8px;">new_candidates: ${newC}</span>` : ''}
+        ${rejQ != null ? `<span class="pill bad" style="margin-left:8px;">rejected_quality: ${rejQ}</span>` : ''}
+        ${rejD != null ? `<span class="pill bad" style="margin-left:8px;">rejected_duplicate: ${rejD}</span>` : ''}
       `;
-      for (const o of obs) {
-        const p = o.person || {};
-        const cls = p.is_known ? 'ok' : 'bad';
-        const label = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
-        const score = p.match_score == null ? '' : ` score=${Number(p.match_score).toFixed(2)}`;
-        obsList.innerHTML += `
+      for (const s of items) {
+        const cid = String(s.candidate_id || '').slice(0, 10);
+        const t = s.timestamp || '';
+        const sc = s.score == null ? '' : ` score=${Number(s.score).toFixed(2)}`;
+        const img = s.person_url ? `<a href="${esc(s.person_url)}" target="_blank" rel="noreferrer"><img src="${esc(s.person_url)}" alt="" style="width: 100%; height: 92px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18);" /></a>` : '';
+        colList.innerHTML += `
           <div class="item">
             <div class="row" style="justify-content:space-between;">
               <div>
-                <span class="pill ${cls}">${p.is_known ? 'known' : 'unknown'}</span>
-                <span class="pill" style="margin-left:6px;">${esc(label)}</span>
+                <span class="pill ok">saved</span>
+                <span class="pill" style="margin-left:6px;">${esc(cid)}</span>
               </div>
-              <div class="mono">${esc(o.timestamp || '')}</div>
+              <div class="mono">${esc(t)}</div>
             </div>
-            <div class="mono" style="margin-top:8px;">person_id=${esc(p.person_id || 'null')} unknown_id=${esc(p.unknown_id || 'null')}${score}</div>
+            <div class="mono" style="margin-top:6px;">${sc}</div>
+            <div style="margin-top:10px;">${img}</div>
           </div>
         `;
       }
     }
 
-    function drawOverlay(observations) {
-      const w = video.videoWidth || 640;
-      const h = video.videoHeight || 480;
+    function drawCollectOverlay(detections) {
+      const w = overlay.width || 640;
+      const h = overlay.height || 480;
       overlay.width = w;
       overlay.height = h;
       ctx.clearRect(0, 0, w, h);
-      for (const o of observations) {
-        const b = o.bbox;
+      for (const d of detections) {
+        const b = d.bbox;
         if (!Array.isArray(b) || b.length !== 4) continue;
-        const p = o.person || {};
-        ctx.strokeStyle = p.is_known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        const cid = String(d.candidate_id || '');
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.95)';
         ctx.lineWidth = 2;
         ctx.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
-        const label = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
-        const t = p.match_score != null ? `${label} ${Number(p.match_score).toFixed(2)}` : String(label);
-        ctx.fillStyle = p.is_known ? 'rgba(74, 222, 128, 0.95)' : 'rgba(251, 113, 133, 0.95)';
+        const t = `cand ${cid.slice(0, 8)}`;
+        ctx.fillStyle = 'rgba(96, 165, 250, 0.95)';
         ctx.font = '14px system-ui';
         ctx.fillText(t, b[0] + 4, Math.max(16, b[1] - 6));
-      }
-    }
-
-    function frameToBlob() {
-      const w = video.videoWidth || 640;
-      const h = video.videoHeight || 480;
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      c.getContext('2d').drawImage(video, 0, 0, w, h);
-      return new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.85));
-    }
-
-    async function postObserve() {
-      if (busy) return;
-      if (!stream) return;
-      busy = true;
-      try {
-        const blob = await frameToBlob();
-        if (!blob) return;
-        const fd = new FormData();
-        fd.append('file', blob, 'frame.jpg');
-        fd.append('camera_id', (cameraId.value || '').trim());
-        fd.append('zone_id', (zoneId.value || '').trim());
-        fd.append('source_id', (sourceId.value || '').trim());
-        fd.append('job_id', (jobId.value || '').trim());
-        fd.append('emit_interval_ms', String(emitIntervalMs.value || '2000'));
-        fd.append('min_similarity', String(minSimilarity.value || '0.75'));
-        fd.append('match_mode', String(matchMode.value || 'best'));
-        fd.append('meta', (meta.value || '').trim());
-        const r = await fetch('/v1/observe', { method: 'POST', body: fd });
-        const data = await r.json().catch(() => ({}));
-        if (r.ok) {
-          const obs = Array.isArray(data.observations) ? data.observations : [];
-          if (obs.length) {
-            for (const o of obs) lastObs.push(o);
-            while (lastObs.length > 50) lastObs.shift();
-          }
-          drawOverlay(obs);
-          renderObsList();
-          setStatus(`observe: ${obs.length} observations`);
-        } else {
-          setStatus(`observe error: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+        const fb = d.face_bbox;
+        if (Array.isArray(fb) && fb.length === 4) {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.95)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(fb[0], fb[1], fb[2] - fb[0], fb[3] - fb[1]);
         }
-      } finally {
-        busy = false;
       }
+    }
+
+    async function loadConfigAndStatus() {
+      const cfg = await fetch('/v1/ipcam/config').then((r) => r.json());
+      cameraId.value = cfg.camera_id || 'ipcam_1';
+      cameraName.value = cfg.camera_name || '';
+      sourceType.value = cfg.source_type || 'snapshot';
+      snapshotUrl.value = cfg.snapshot_url || '';
+      username.value = cfg.username || '';
+      password.value = cfg.password || '';
+      pollIntervalMs.value = String(cfg.poll_interval_ms || 1000);
+      fpsLimit.value = String(cfg.fps_limit || 2.0);
+      timeoutMs.value = String(cfg.timeout_ms || 2500);
+      reconnectBackoffMs.value = String(cfg.reconnect_backoff_ms || 1500);
+      await loadStatus();
+    }
+
+    async function loadStatus() {
+      const r = await fetch('/v1/ipcam/status');
+      const data = await r.json().catch(() => ({}));
+      const st = data && data.connection_state ? String(data.connection_state) : 'unknown';
+      const lf = data && data.last_frame_at ? String(data.last_frame_at) : '';
+      const err = data && data.last_error ? String(data.last_error) : '';
+      const fr = data && data.frames_received != null ? Number(data.frames_received) : null;
+      const ff = data && data.frames_failed != null ? Number(data.frames_failed) : null;
+      const fp = data && data.frames_processed != null ? Number(data.frames_processed) : null;
+      const lp = data && data.last_processed_at ? String(data.last_processed_at) : '';
+      const lpm = data && data.last_processing_ms != null ? Number(data.last_processing_ms) : null;
+      const sess = data && data.session ? data.session : null;
+      const running = sess && sess.status === 'running';
+      btnStart.disabled = !!running;
+      btnStop.disabled = !running;
+      setStatus(
+        `ipcam: ${st}` +
+        (lf ? `\nlast_frame_at: ${lf}` : '') +
+        (err ? `\nlast_error: ${err}` : '') +
+        (fr != null ? `\nframes_received: ${fr}` : '') +
+        (ff != null ? `\nframes_failed: ${ff}` : '') +
+        (fp != null ? `\nframes_processed: ${fp}` : '') +
+        (lp ? `\nlast_processed_at: ${lp}` : '') +
+        (lpm != null ? `\nlast_processing_ms: ${lpm.toFixed(1)}` : '') +
+        (sess ? `\nsession: ${sess.session_id} status=${sess.status} saved_total=${sess.saved_total} new_candidates=${sess.new_candidates} rejected_quality=${sess.rejected_quality} rejected_duplicate=${sess.rejected_duplicate}` : '\nsession: none')
+      );
+      if (lf) {
+        frame.src = `/v1/ipcam/frame.jpg?t=${Date.now()}`;
+      }
+      lastCollectStats = sess ? {
+        saved: sess.saved_total,
+        rejected_quality: sess.rejected_quality,
+        rejected_duplicate: sess.rejected_duplicate,
+        new_candidates_session: sess.new_candidates
+      } : null;
+      if (data && Array.isArray(data.recent_samples)) {
+        lastCollected.length = 0;
+        for (const s of data.recent_samples.slice(-60)) lastCollected.push(s);
+      }
+      renderCollected();
     }
 
     async function start() {
-      await loadPeople().catch(() => {});
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      video.srcObject = stream;
-      await video.play();
+      const r = await fetch('/v1/ipcam/session/start', { method: 'POST' });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`Start failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
       btnStart.disabled = true;
       btnStop.disabled = false;
-      setStatus('Camera started.');
-      timer = setInterval(() => postObserve().catch((e) => setStatus(String(e))), 350);
+      setStatus(`Started: ${data.session_id}`);
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => loadStatus().catch(() => {}), 800);
     }
 
     function stop() {
       if (timer) clearInterval(timer);
       timer = null;
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-      }
-      stream = null;
       btnStart.disabled = false;
       btnStop.disabled = true;
       ctx.clearRect(0, 0, overlay.width, overlay.height);
-      setStatus('Camera stopped.');
+      fetch('/v1/ipcam/session/stop', { method: 'POST' }).catch(() => {});
+      setStatus('Stopped.');
     }
 
     btnStart.addEventListener('click', () => start().catch((e) => setStatus(String(e))));
     btnStop.addEventListener('click', () => stop());
-    btnReloadPeople.addEventListener('click', () => loadPeople().catch((e) => setStatus(String(e))));
-
-    btnEnroll.addEventListener('click', async () => {
-      if (!stream) {
-        setStatus('Start camera first.');
-        return;
-      }
-      await loadPeople().catch(() => {});
-      const blob = await frameToBlob();
-      if (!blob) return;
+    btnReloadPeople.addEventListener('click', () => loadConfigAndStatus().catch((e) => setStatus(String(e))));
+    btnSaveConfig.addEventListener('click', async () => {
       const fd = new FormData();
-      fd.append('file', blob, 'enroll.jpg');
-      if (enrollMode.value === 'existing') {
-        const pid = enrollPerson.value;
-        if (!pid) {
-          setStatus('Select existing person first.');
-          return;
-        }
-        fd.append('person_id', pid);
-      } else {
-        const lbl = (enrollLabel.value || '').trim();
-        if (!lbl) {
-          setStatus('Label is required for new person.');
-          return;
-        }
-        fd.append('label', lbl);
-      }
-      btnEnroll.disabled = true;
-      try {
-        const r = await fetch('/v1/people/enroll', { method: 'POST', body: fd });
-        const text = await r.text();
-        const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
-        if (!r.ok) {
-          const detail = data ? JSON.stringify(data, null, 2) : text;
-          throw new Error(`Enroll failed: ${r.status}\n${detail}`);
-        }
-        setStatus(`Enroll OK:\n${data ? JSON.stringify(data, null, 2) : text}`);
-        await loadPeople();
-      } catch (e) {
-        setStatus(String(e));
-      } finally {
-        btnEnroll.disabled = false;
-      }
+      fd.append('camera_id', (cameraId.value || '').trim());
+      fd.append('camera_name', (cameraName.value || '').trim());
+      fd.append('source_type', (sourceType.value || 'snapshot'));
+      fd.append('snapshot_url', (snapshotUrl.value || '').trim());
+      fd.append('username', (username.value || '').trim());
+      fd.append('password', (password.value || '').trim());
+      fd.append('poll_interval_ms', String(pollIntervalMs.value || '1000'));
+      fd.append('fps_limit', String(fpsLimit.value || '2.0'));
+      fd.append('timeout_ms', String(timeoutMs.value || '2500'));
+      fd.append('reconnect_backoff_ms', String(reconnectBackoffMs.value || '1500'));
+      setStatus('Saving config...');
+      const r = await fetch('/v1/ipcam/config', { method: 'POST', body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`Save failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+      setStatus('Config saved.');
+      await loadConfigAndStatus();
     });
 
-    loadPeople().catch(() => {});
+    btnTestSnapshot.addEventListener('click', async () => {
+      setStatus('Testing snapshot...');
+      const r = await fetch('/v1/ipcam/test_snapshot', { method: 'POST' });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`Test failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+      await loadStatus();
+    });
+
+    loadConfigAndStatus().catch(() => {});
   </script>
 </body>
 </html>

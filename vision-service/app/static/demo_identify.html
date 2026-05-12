@@ -141,6 +141,17 @@
         <label>emit_interval_ms</label>
         <input type="number" id="emit_interval_ms" value="2000" min="0" step="100" />
 
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>presence_heartbeat_ms</label>
+            <input type="number" id="presence_heartbeat_ms" value="10000" min="0" step="500" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label>presence_end_timeout_ms</label>
+            <input type="number" id="presence_end_timeout_ms" value="30000" min="0" step="500" />
+          </div>
+        </div>
+
         <label>meta (JSON object as string)</label>
         <textarea id="meta">{ "source": "demo_ui" }</textarea>
 
@@ -149,6 +160,10 @@
 
         <div id="summary" style="margin-top:10px;"></div>
         <div class="list" id="obsList" style="margin-top:10px;"></div>
+
+        <div style="margin-top:14px; font-weight:650;">Presence events</div>
+        <div id="pevSummary" style="margin-top:10px;"></div>
+        <div class="list" id="pevList" style="margin-top:10px;"></div>
       </section>
     </div>
   </main>
@@ -171,10 +186,14 @@
     const minSimilarity = document.getElementById('min_similarity');
     const matchMode = document.getElementById('match_mode');
     const emitIntervalMs = document.getElementById('emit_interval_ms');
+    const presenceHeartbeatMs = document.getElementById('presence_heartbeat_ms');
+    const presenceEndTimeoutMs = document.getElementById('presence_end_timeout_ms');
     const meta = document.getElementById('meta');
 
     const summary = document.getElementById('summary');
     const obsList = document.getElementById('obsList');
+    const pevSummary = document.getElementById('pevSummary');
+    const pevList = document.getElementById('pevList');
 
     let imageFile = null;
 
@@ -270,6 +289,44 @@
       }
     }
 
+    function renderPresenceEvents(events) {
+      pevList.innerHTML = '';
+      if (!Array.isArray(events) || events.length === 0) {
+        pevSummary.innerHTML = '<span class="pill bad">no presence events</span>';
+        return;
+      }
+      const started = events.filter((e) => e.event_type === 'present_started').length;
+      const hb = events.filter((e) => e.event_type === 'present_heartbeat').length;
+      const ended = events.filter((e) => e.event_type === 'present_ended').length;
+      pevSummary.innerHTML = `
+        <span class="pill ok">started: ${started}</span>
+        <span class="pill" style="margin-left:8px;">heartbeat: ${hb}</span>
+        <span class="pill bad" style="margin-left:8px;">ended: ${ended}</span>
+        <span class="pill" style="margin-left:8px;">total: ${events.length}</span>
+      `;
+      for (const e of events.slice(0, 12)) {
+        const p = e.person || {};
+        const cls = e.event_type === 'present_ended' ? 'bad' : 'ok';
+        const lbl = (!p.is_known && p.unknown_id) ? `unknown ${String(p.unknown_id).slice(0, 8)}` : (p.label || 'unknown');
+        const sid = e.session_id ? String(e.session_id).slice(0, 10) : '';
+        const dur = e.duration_ms == null ? '' : ` duration_ms=${Number(e.duration_ms)}`;
+        const reason = e.reason ? ` reason=${String(e.reason)}` : '';
+        pevList.innerHTML += `
+          <div class="item">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <span class="pill ${cls}">${esc(e.event_type || '')}</span>
+                <span class="pill" style="margin-left:6px;">${esc(lbl)}</span>
+                <span class="pill" style="margin-left:6px;">${esc(sid)}</span>
+              </div>
+              <div class="mono">${esc(e.timestamp || '')}</div>
+            </div>
+            <div class="mono" style="margin-top:8px;">camera_id=${esc(e.camera_id || '')} zone_id=${esc(e.zone_id || '')} source_id=${esc(e.source_id || '')}${dur}${reason}</div>
+          </div>
+        `;
+      }
+    }
+
     function buildFormData() {
       if (!imageFile) throw new Error('Select image first');
       const fd = new FormData();
@@ -282,6 +339,8 @@
       fd.append('min_similarity', String(minSimilarity.value || '0.75'));
       fd.append('match_mode', String(matchMode.value || 'best'));
       fd.append('emit_interval_ms', String(emitIntervalMs.value || '2000'));
+      fd.append('presence_heartbeat_ms', String(presenceHeartbeatMs.value || '10000'));
+      fd.append('presence_end_timeout_ms', String(presenceEndTimeoutMs.value || '30000'));
       fd.append('meta', (meta.value || '').trim());
       return fd;
     }
@@ -298,7 +357,9 @@
       if (!r.ok) throw new Error(`${endpoint} failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
       setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
       const obs = Array.isArray(data.observations) ? data.observations : [];
+      const evs = Array.isArray(data.presence_events) ? data.presence_events : [];
       renderObservations(obs);
+      renderPresenceEvents(evs);
       drawBoxes(preview, data.items || null, obs);
     }
 

@@ -93,6 +93,20 @@
           <button class="secondary" id="btnReloadUnknowns">Reload</button>
         </div>
         <div style="margin-top:12px;" id="unknowns"></div>
+
+        <div style="margin-top:16px; padding-top:14px; border-top: 1px solid rgba(159, 182, 255, 0.14); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div style="font-weight:650;">Collected candidates</div>
+            <div class="muted">Временные кандидаты, собранные в режиме collect (до ~30 webp фото)</div>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button class="secondary" id="btnExportJson">Export JSON</button>
+            <button class="secondary" id="btnExportCsv">Export CSV</button>
+            <button class="secondary" id="btnExportLabeledCsv">Export labeled CSV</button>
+            <button class="secondary" id="btnReloadCandidates">Reload</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;" id="candidates"></div>
       </section>
 
       <section class="card">
@@ -131,8 +145,13 @@
   <script>
     const elPeople = document.getElementById('people');
     const elUnknowns = document.getElementById('unknowns');
+    const elCandidates = document.getElementById('candidates');
     const btnReload = document.getElementById('btnReload');
     const btnReloadUnknowns = document.getElementById('btnReloadUnknowns');
+    const btnReloadCandidates = document.getElementById('btnReloadCandidates');
+    const btnExportJson = document.getElementById('btnExportJson');
+    const btnExportCsv = document.getElementById('btnExportCsv');
+    const btnExportLabeledCsv = document.getElementById('btnExportLabeledCsv');
     const modeSel = document.getElementById('mode');
     const newBox = document.getElementById('newBox');
     const existingBox = document.getElementById('existingBox');
@@ -145,6 +164,7 @@
 
     let cachedPeople = [];
     let cachedUnknowns = [];
+    let cachedCandidates = [];
 
     function setStatus(t) {
       status.textContent = t;
@@ -227,6 +247,69 @@
       elUnknowns.innerHTML = `<div class="people">${cards}</div>`;
     }
 
+    function renderCandidates(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        elCandidates.innerHTML = '<div class="muted">Пока нет кандидатов. Открой Webcam → pipeline=Collect и пройдись перед камерой.</div>';
+        return;
+      }
+      const cards = list.map((c, idx) => {
+        const samples = c.samples_count == null ? '?' : String(c.samples_count);
+        const cid = String(c.candidate_id || '');
+        const title = (c.label && (c.label.first_name || c.label.last_name || c.label.job_title))
+          ? `${String(c.label.first_name || '').trim()} ${String(c.label.last_name || '').trim()}`.trim() || `Candidate #${idx + 1}`
+          : `Candidate #${idx + 1}`;
+        const job = c.label && c.label.job_title ? String(c.label.job_title) : '';
+        const st = c.status || 'unlabeled';
+        const previews = Array.isArray(c.preview_urls) ? c.preview_urls.slice(0, 5) : [];
+        const thumbs = previews.map((u) => `
+          <a href="${escapeHtml(u)}" target="_blank" rel="noreferrer" style="display:block;">
+            <img src="${escapeHtml(u)}" alt="" style="width: 100%; height: 92px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18);" />
+          </a>
+        `).join('');
+        const dstOptions = (cachedCandidates || []).filter((x) => x && x.candidate_id && x.candidate_id !== cid && x.status !== 'merged' && x.status !== 'rejected').map((x) => {
+          const lid = String(x.candidate_id || '');
+          const name = x.label && (x.label.first_name || x.label.last_name) ? `${String(x.label.first_name || '').trim()} ${String(x.label.last_name || '').trim()}`.trim() : lid.slice(0, 10);
+          return `<option value="${escapeHtml(lid)}">${escapeHtml(name)} — ${escapeHtml(lid)}</option>`;
+        }).join('');
+        return `
+          <div class="person">
+            <div class="name">${escapeHtml(title)}${job ? ` <span class="pill" style="margin-left:8px;">${escapeHtml(job)}</span>` : ''}</div>
+            <div class="muted">candidate_id</div>
+            <code>${escapeHtml(cid)}</code>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="pill">status: ${escapeHtml(st)}</span>
+              <span class="pill">samples: ${escapeHtml(samples)}</span>
+              <span class="pill">updated: ${escapeHtml(c.updated_at || '')}</span>
+            </div>
+            ${previews.length ? `<div style="margin-top:10px; display:grid; grid-template-columns: repeat(5, 1fr); gap: 8px;">${thumbs}</div>` : ''}
+            <div style="margin-top:10px; display:grid; gap: 8px;">
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button class="secondary" data-action="openCandidate" data-cid="${escapeHtml(cid)}">Open</button>
+                ${st === 'rejected' ? `<button class="secondary" data-action="unrejectCandidate" data-cid="${escapeHtml(cid)}">Unreject</button>` : `<button class="secondary" data-action="rejectCandidate" data-cid="${escapeHtml(cid)}">Reject</button>`}
+                <button class="secondary" data-action="deleteCandidate" data-cid="${escapeHtml(cid)}">Delete</button>
+              </div>
+              <div style="display:grid; gap: 8px;">
+                <input type="text" data-field="first_name" data-cid="${escapeHtml(cid)}" placeholder="first_name" value="${escapeHtml((c.label && c.label.first_name) ? c.label.first_name : '')}" />
+                <input type="text" data-field="last_name" data-cid="${escapeHtml(cid)}" placeholder="last_name" value="${escapeHtml((c.label && c.label.last_name) ? c.label.last_name : '')}" />
+                <input type="text" data-field="job_title" data-cid="${escapeHtml(cid)}" placeholder="job_title" value="${escapeHtml((c.label && c.label.job_title) ? c.label.job_title : '')}" />
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <button class="secondary" data-action="saveCandidateLabel" data-cid="${escapeHtml(cid)}">Save label</button>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <select data-merge-from="${escapeHtml(cid)}" style="min-width: 240px; padding:8px 10px; border-radius:10px; border:1px solid rgba(159, 182, 255, 0.18); background: rgba(11, 18, 31, 0.72); color:#e8edf7;">
+                  ${dstOptions || '<option value="">(no other candidates)</option>'}
+                </select>
+                <button class="secondary" data-action="mergeCandidate" data-cid="${escapeHtml(cid)}">Merge into</button>
+              </div>
+            </div>
+            <div data-candidate-samples="${escapeHtml(cid)}" style="margin-top:10px; display:none;"></div>
+          </div>
+        `;
+      }).join('');
+      elCandidates.innerHTML = `<div class="people">${cards}</div>`;
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -255,6 +338,23 @@
       renderUnknowns(cachedUnknowns);
     }
 
+    async function loadCandidates() {
+      const r = await fetch('/v1/candidates?limit=200&preview=5');
+      if (!r.ok) throw new Error(`GET /v1/candidates failed: ${r.status}`);
+      const text = await r.text();
+      const data = (() => { try { return JSON.parse(text); } catch { return null; } })();
+      if (!data) throw new Error(`GET /v1/candidates returned non-JSON:\n${text}`);
+      cachedCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+      renderCandidates(cachedCandidates);
+    }
+
+    async function loadCandidateDetail(cid) {
+      const r = await fetch(`/v1/candidates/${encodeURIComponent(cid)}`);
+      if (!r.ok) throw new Error(`GET /v1/candidates/${cid} failed: ${r.status}`);
+      const data = await r.json().catch(() => ({}));
+      return data;
+    }
+
     async function loadUnknownSamples(uid) {
       const r = await fetch(`/v1/unknowns/${encodeURIComponent(uid)}/samples`);
       if (!r.ok) throw new Error(`GET /v1/unknowns/${uid}/samples failed: ${r.status}`);
@@ -276,6 +376,10 @@
 
     btnReload.addEventListener('click', () => loadPeople().catch((e) => setStatus(String(e))));
     btnReloadUnknowns.addEventListener('click', () => loadUnknowns().catch((e) => setStatus(String(e))));
+    btnReloadCandidates.addEventListener('click', () => loadCandidates().catch((e) => setStatus(String(e))));
+    btnExportJson.addEventListener('click', () => window.open('/v1/candidates_export?only=all', '_blank', 'noopener'));
+    btnExportCsv.addEventListener('click', () => window.open('/v1/candidates_export.csv?only=all', '_blank', 'noopener'));
+    btnExportLabeledCsv.addEventListener('click', () => window.open('/v1/candidates_export.csv?only=labeled', '_blank', 'noopener'));
 
     btnClear.addEventListener('click', () => {
       filesInput.value = '';
@@ -430,7 +534,113 @@
       }
     });
 
-    Promise.all([loadPeople(), loadUnknowns()]).catch((e) => setStatus(String(e)));
+    elCandidates.addEventListener('click', async (ev) => {
+      const t = ev.target;
+      if (!(t instanceof HTMLElement)) return;
+      const action = t.dataset.action;
+      const cid = t.dataset.cid;
+      if (!action || !cid) return;
+      try {
+        if (action === 'openCandidate') {
+          const box = document.querySelector(`div[data-candidate-samples="${CSS.escape(cid)}"]`);
+          if (!box) return;
+          const isOpen = box.style.display !== 'none';
+          if (isOpen) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+          }
+          setStatus('Loading candidate samples...');
+          const data = await loadCandidateDetail(cid);
+          const best = data && Array.isArray(data.best_samples) ? data.best_samples : [];
+          const samples = data && Array.isArray(data.samples) ? data.samples : [];
+          if (!samples.length) {
+            box.style.display = 'block';
+            box.innerHTML = '<div class="muted">Нет samples.</div>';
+            setStatus('No samples.');
+            return;
+          }
+          const bestThumbs = best.slice(0, 5).map((s) => `
+            <a href="${escapeHtml(s.person_url)}" target="_blank" rel="noreferrer" style="display:block;">
+              <img src="${escapeHtml(s.person_url)}" alt="" style="width: 100%; height: 92px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18);" />
+            </a>
+          `).join('');
+          const thumbs = samples.slice(0, 60).map((s) => `
+            <a href="${escapeHtml(s.person_url)}" target="_blank" rel="noreferrer" style="display:block;">
+              <img src="${escapeHtml(s.person_url)}" alt="" style="width: 100%; height: 92px; object-fit: cover; border-radius: 12px; border: 1px solid rgba(159, 182, 255, 0.18);" />
+            </a>
+          `).join('');
+          box.style.display = 'block';
+          box.innerHTML = `
+            <div class="muted" style="margin-bottom:8px;">Best samples (top 5)</div>
+            <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap: 10px;">${bestThumbs || ''}</div>
+            <div class="muted" style="margin:10px 0 8px;">All samples (top 60 by score)</div>
+            <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap: 10px;">${thumbs}</div>
+          `;
+          setStatus(`Loaded samples: ${samples.length}`);
+          return;
+        }
+        if (action === 'saveCandidateLabel') {
+          const fnEl = document.querySelector(`input[data-field="first_name"][data-cid="${CSS.escape(cid)}"]`);
+          const lnEl = document.querySelector(`input[data-field="last_name"][data-cid="${CSS.escape(cid)}"]`);
+          const jtEl = document.querySelector(`input[data-field="job_title"][data-cid="${CSS.escape(cid)}"]`);
+          const fd = new FormData();
+          fd.append('first_name', fnEl && fnEl.value != null ? String(fnEl.value) : '');
+          fd.append('last_name', lnEl && lnEl.value != null ? String(lnEl.value) : '');
+          fd.append('job_title', jtEl && jtEl.value != null ? String(jtEl.value) : '');
+          setStatus('Saving label...');
+          const r = await fetch(`/v1/candidates/${encodeURIComponent(cid)}/label`, { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Save failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadCandidates();
+          return;
+        }
+        if (action === 'mergeCandidate') {
+          const sel = document.querySelector(`select[data-merge-from="${CSS.escape(cid)}"]`);
+          const dst = sel && sel.value ? String(sel.value) : '';
+          if (!dst) throw new Error('Select destination candidate first.');
+          const ok = confirm(`Merge ${cid} → ${dst}?`);
+          if (!ok) return;
+          const fd = new FormData();
+          fd.append('src_candidate_id', cid);
+          fd.append('dst_candidate_id', dst);
+          setStatus('Merging...');
+          const r = await fetch('/v1/candidates/merge', { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Merge failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadCandidates();
+          return;
+        }
+        if (action === 'deleteCandidate') {
+          const ok = confirm(`Delete candidate ${cid}?`);
+          if (!ok) return;
+          setStatus('Deleting...');
+          const r = await fetch(`/v1/candidates/${encodeURIComponent(cid)}/delete`, { method: 'POST' });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Delete failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadCandidates();
+          return;
+        }
+        if (action === 'rejectCandidate' || action === 'unrejectCandidate') {
+          const fd = new FormData();
+          fd.append('status', action === 'rejectCandidate' ? 'rejected' : 'unlabeled');
+          setStatus('Updating status...');
+          const r = await fetch(`/v1/candidates/${encodeURIComponent(cid)}/status`, { method: 'POST', body: fd });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(`Status failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
+          setStatus(`OK:\n${JSON.stringify(data, null, 2)}`);
+          await loadCandidates();
+          return;
+        }
+      } catch (e) {
+        setStatus(String(e));
+      }
+    });
+
+    Promise.all([loadPeople(), loadUnknowns(), loadCandidates()]).catch((e) => setStatus(String(e)));
   </script>
 </body>
 </html>

@@ -82,42 +82,65 @@
   <main>
     <div class="hero">
       <div>
-        <h1>Демо-панель AtomAI: ручная проверка known/unknown и observations[]</h1>
-        <p>Это лёгкий интерфейс поверх vision-service. Используйте его, чтобы завести сотрудников, проверить распознавание на фото и на вебкамере, и увидеть поток observations без спама.</p>
+        <h1>AtomAI — локальный пилот сборщика датасета</h1>
+        <p>Цель: на ноутбуке собрать кандидатов (temporary people), накопить лучшие webp-снимки и потом вручную подписать их как сотрудников (first_name/last_name/job_title), с merge/reject и экспортом.</p>
       </div>
     </div>
 
     <div class="grid">
       <div class="card">
-        <h2>1) People</h2>
-        <p>Создайте сотрудников и добавьте 2–3 фото на каждого. Можно дозаливать фото в существующего человека.</p>
-        <a href="/demo/people">Open People</a>
+        <h2>1) Webcam (Collect)</h2>
+        <p>Настройте IP-камеру (snapshot URL), нажмите Start collect, чтобы сервис начал автоматически создавать кандидатов и сохранять отобранные webp-снимки.</p>
+        <a href="/demo/webcam">Open IP Camera</a>
       </div>
       <div class="card">
-        <h2>2) Identify / Observe</h2>
-        <p>Загрузите тестовое изображение, запустите identify/observe и посмотрите bbox + observations[] в читаемом виде.</p>
-        <a href="/demo/identify">Open Identify</a>
+        <h2>2) Candidates (Label/Merge)</h2>
+        <p>Откройте список кандидатов: превью лучших фото, статус, разметка (label), merge и reject. Есть export JSON/CSV.</p>
+        <a href="/demo/people">Open Candidates</a>
       </div>
       <div class="card">
-        <h2>3) Webcam</h2>
-        <p>Запустите вебкамеру, включите observe-режим, проверьте anti-spam и при желании сделайте enroll “с камеры”.</p>
-        <a href="/demo/webcam">Open Webcam</a>
+        <h2>3) Identify / Observe (debug)</h2>
+        <p>Отладочная страница: загрузка изображения и запуск identify/observe, чтобы видеть bbox/observations/presence.</p>
+        <a class="secondary" href="/demo/identify">Open Debug</a>
       </div>
     </div>
 
     <div class="steps">
       <div class="card">
-        <h2>Быстрый сценарий</h2>
-        <p class="mono">1) People → Add person (2–3 фото)
-2) Identify → Run observe → убедиться, что known/unknown корректно
-3) Webcam → Start → смотреть оверлей и последние observations</p>
+        <h2>Инструкция оператору</h2>
+        <p class="mono">1) Webcam → Start → pipeline=Collect
+2) Походить 2–5 людям перед камерой (в UI видно saved/rejected/new candidates)
+3) People → Collected candidates → Open/Label/Merge/Reject
+4) Export CSV (only=labeled) → забрать в main project</p>
       </div>
       <div class="card">
-        <h2>Интеграция</h2>
-        <p>Для main project используйте единый контракт: <span class="mono">observations[]</span> (в /v1/observe и /v1/identify).</p>
+        <h2>Текущее хранилище</h2>
+        <div class="mono" id="storageBox">Loading...</div>
+        <div style="margin-top:10px;" class="mono" id="countsBox"></div>
         <a class="secondary" href="/docs" target="_blank" rel="noreferrer">Open OpenAPI</a>
       </div>
     </div>
   </main>
+
+  <script>
+    const storageBox = document.getElementById('storageBox');
+    const countsBox = document.getElementById('countsBox');
+    async function load() {
+      const r = await fetch('/v1/demo/info');
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data) {
+        storageBox.textContent = 'Cannot load /v1/demo/info';
+        return;
+      }
+      storageBox.textContent = String(data.storage_root || '');
+      countsBox.textContent =
+        `candidates_total=${data.candidates_total}\n` +
+        `labeled=${data.candidates_labeled}\n` +
+        `unlabeled=${data.candidates_unlabeled}\n` +
+        `rejected=${data.candidates_rejected}\n` +
+        `merged=${data.candidates_merged}\n`;
+    }
+    load().catch(() => { storageBox.textContent = 'Cannot load /v1/demo/info'; });
+  </script>
 </body>
 </html>
