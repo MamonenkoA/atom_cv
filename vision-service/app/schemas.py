@@ -256,6 +256,7 @@ class CandidateV1(BaseModel):
     last_match_score: float | None = None
     last_seen_at: str | None = None
     source_camera_id: str | None = None
+    person_id: str | None = Field(None, description="People DB person_id после promote")
     label: CandidateLabelV1 | None = None
     merged_into: str | None = None
     preview_urls: list[str] = Field(default_factory=list)
@@ -286,6 +287,42 @@ class CandidateDetailResponseV1(BaseModel):
     samples: list[CandidateSampleV1]
 
 
+class SimilarCandidateItemV1(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    candidate_id: str
+    similarity: float = Field(..., ge=0.0, le=1.0)
+    status: str
+    samples_count: int = Field(..., ge=0)
+    preview_url: str | None = None
+
+
+class CandidateSimilarResponseV1(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    candidate_id: str
+    min_similarity: float
+    similar: list[SimilarCandidateItemV1] = Field(default_factory=list)
+
+
+class SimilarPairV1(BaseModel):
+    candidate_id_a: str
+    candidate_id_b: str
+    similarity: float = Field(..., ge=0.0, le=1.0)
+
+
+class CandidateSimilarPairsResponseV1(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    min_similarity: float
+    pairs: list[SimilarPairV1] = Field(default_factory=list)
+
+
+class CandidatePromoteResponseV1(BaseModel):
+    """Кандидат перенесён в базу людей (IdentityStore)."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    person: PersonV1
+    candidate: CandidateV1
+
+
 class CollectDetectionV1(BaseModel):
     bbox: list[int]
     face_bbox: list[int] | None = None
@@ -308,6 +345,32 @@ class CollectFrameResponseV1(BaseModel):
     detections: list[CollectDetectionV1]
     saved_samples: list[CandidateSampleV1] = Field(default_factory=list)
     stats: CollectStatsV1 | None = None
+
+
+class LiveOverlayPersonV1(BaseModel):
+    """Один человек на последнем обработанном кадре IP-камеры (для UI-монитора)."""
+
+    bbox: list[int] = Field(..., min_length=4, max_length=4)
+    track_id: int | None = None
+    candidate_id: str | None = None
+    person_id: str | None = Field(None, description="People DB id после promote / link")
+    role: Literal["employee", "candidate", "unknown"] | None = Field(
+        None,
+        description="employee — в базе сотрудников; candidate — кандидат без person_id; unknown — нет привязки к кандидату",
+    )
+    display_name: str
+    first_name: str | None = None
+    last_name: str | None = None
+    job_title: str | None = None
+    candidate_status: str | None = None
+
+
+class LiveOverlayFrameV1(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    updated_at: str | None = None
+    width: int = Field(0, ge=0)
+    height: int = Field(0, ge=0)
+    people: list[LiveOverlayPersonV1] = Field(default_factory=list)
 
 
 class ExportRowV1(BaseModel):
@@ -344,10 +407,20 @@ class IPCamConfigV1(BaseModel):
     stream_url: str | None = None
     username: str | None = None
     password: str | None = None
-    poll_interval_ms: int = Field(1000, ge=50, le=600000)
-    fps_limit: float = Field(2.0, ge=0.1, le=30.0)
+    auth_type: Literal["auto", "basic", "digest"] = "auto"
+    verify_ssl: bool = True
+    poll_interval_ms: int = Field(250, ge=50, le=600000)
+    fps_limit: float = Field(6.0, ge=0.1, le=30.0)
     timeout_ms: int = Field(2500, ge=200, le=60000)
     reconnect_backoff_ms: int = Field(1500, ge=100, le=60000)
+
+
+class IPCamCameraListResponseV1(BaseModel):
+    """Список камер на диске; поток и collect идут по одной активной (как сейчас по потокам)."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    active_camera_id: str
+    cameras: list[IPCamConfigV1]
 
 
 class IPCamSessionV1(BaseModel):

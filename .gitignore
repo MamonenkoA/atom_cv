@@ -15,3 +15,5 @@ db.sqlite3
 *.code-workspace
 vision-service/data/
 vision-service/data/**
+# Build/distribution artifacts — should never be committed.
+*.zip

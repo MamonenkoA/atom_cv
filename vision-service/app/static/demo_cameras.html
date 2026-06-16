@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AtomAI — IP Camera</title>
+  <title>AtomAI — камеры</title>
   <link rel="icon" href="/favicon.ico" />
   <style>
     :root {
@@ -12,21 +12,6 @@
       color: #e8edf7;
     }
     body { margin: 0; }
-    header {
-      padding: 14px 18px;
-      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
-      background: rgba(14, 20, 32, 0.75);
-      backdrop-filter: blur(10px);
-      position: sticky;
-      top: 0;
-    }
-    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
-    .brand { display:flex; align-items:center; gap:10px; }
-    .brand img { height: 22px; width: auto; display:block; }
-    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
-    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
-    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; }
-    nav a:hover { text-decoration: underline; }
     main { max-width: 1200px; margin: 16px auto; padding: 0 16px 24px; }
     h1 { font-size: 16px; margin: 0; font-weight: 650; }
     .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
@@ -65,28 +50,44 @@
 <body>
   <header>
     <div class="row">
-      <div class="brand">
+      <a class="demo-brand" href="/demo">
         <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
         <div>
           <div class="title">AtomAI</div>
-          <div class="sub">IP camera + Collect</div>
+          <div class="sub">Камеры — подключение и сбор</div>
         </div>
-      </div>
-      <nav>
-        <a href="/demo">Home</a>
-        <a href="/demo/people">People</a>
-        <a href="/demo/identify">Identify / Observe</a>
-        <a href="/demo/webcam">IP Camera</a>
-        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </a>
+      <nav class="demo-nav" aria-label="Разделы интерфейса">
+        <a href="/demo">Обзор</a>
+        <a href="/demo/cameras" aria-current="page">Камеры</a>
+        <a href="/demo/employees">Сотрудники</a>
+        <a href="/demo/live">Монитор</a>
+        <a href="/demo/unknowns">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+        <a href="/demo/identify">Отладка</a>
+        <a class="demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">API</a>
       </nav>
     </div>
   </header>
 
   <main>
+    <section class="card" style="margin-bottom:14px;">
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-weight:750;font-size:15px;">Камеры в проекте</div>
+          <p class="muted" style="margin-top:6px;margin-bottom:0;line-height:1.45;">Несколько записей в конфиге; <strong>поток и сбор</strong> идут только с <span class="pill ok">активной</span>. Переключение останавливает collect (если был включён).</p>
+        </div>
+        <div class="row" style="margin:0;">
+          <button type="button" class="secondary" id="btnAddEmpty">+ Пустая камера</button>
+          <button type="button" class="secondary" id="btnAddClone">+ Копия текущей</button>
+        </div>
+      </div>
+      <div id="camRows" style="margin-top:12px;"></div>
+    </section>
     <div class="grid">
       <section class="card">
-        <div style="font-weight:650;">IP Camera</div>
-        <div class="muted">Подключение к одной IP-камере в локальной сети и автоматический collect без ручной подачи кадров.</div>
+        <div style="font-weight:650;">Активная камера — превью и сбор</div>
+        <div class="muted" style="margin-top:8px;">HiWatch/Hikvision: режим <strong>snapshot (HTTP)</strong> — свежий JPEG по ISAPI, без зависаний RTSP. Канал <code>101</code> — основной поток (лучше детализация). <strong>Start collect</strong> — детекция и рамки. «Применить рекомендуемые» — справа.</div>
 
         <div class="row" style="margin-top:10px;">
           <button id="btnStart">Start collect</button>
@@ -118,8 +119,18 @@
           <option value="rtsp">rtsp</option>
         </select>
 
-        <label>snapshot_url</label>
-        <input type="text" id="snapshot_url" placeholder="http://192.168.1.50/snapshot.jpg" />
+        <label>snapshot_url (HTTP ISAPI)</label>
+        <input type="text" id="snapshot_url" placeholder="http://10.20.167.251/ISAPI/Streaming/channels/101/picture" />
+        <div class="muted" style="margin-top:6px;">
+          HiWatch/Hikvision: <span class="mono">/ISAPI/Streaming/channels/101/picture</span> (основной) или <span class="mono">.../102/picture</span> (субпоток).
+          Если пусто — подставится из <span class="mono">stream_url</span> (RTSP) автоматически.
+        </div>
+
+        <label>stream_url (RTSP, опционально — для автоподстановки snapshot)</label>
+        <input type="text" id="stream_url" placeholder="rtsp://10.20.167.251:554/Streaming/Channels/101" />
+        <div class="muted" style="margin-top:6px;">
+          Логин/пароль — в поля ниже (digest для ISAPI). В RTSP URL credentials не обязательны.
+        </div>
 
         <div class="row">
           <div style="flex:1; min-width:160px;">
@@ -132,14 +143,41 @@
           </div>
         </div>
 
+        <div class="row" style="margin-top:-4px;">
+          <div style="flex:1; min-width:160px; display:flex; align-items:flex-end;">
+            <label style="display:flex; gap:10px; align-items:center; margin:0;">
+              <input type="checkbox" id="clear_auth" />
+              <span>clear saved auth</span>
+            </label>
+          </div>
+          <div style="flex:1; min-width:160px;"></div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1; min-width:160px;">
+            <label>auth_type</label>
+            <select id="auth_type">
+              <option value="auto" selected>auto</option>
+              <option value="digest">digest</option>
+              <option value="basic">basic</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width:160px; display:flex; align-items:flex-end;">
+            <label style="display:flex; gap:10px; align-items:center; margin:0;">
+              <input type="checkbox" id="verify_ssl" checked />
+              <span>verify_ssl</span>
+            </label>
+          </div>
+        </div>
+
         <div class="row">
           <div style="flex:1; min-width:160px;">
             <label>poll_interval_ms</label>
-            <input type="number" id="poll_interval_ms" value="1000" min="50" step="50" />
+            <input type="number" id="poll_interval_ms" value="250" min="50" step="50" />
           </div>
           <div style="flex:1; min-width:160px;">
             <label>fps_limit</label>
-            <input type="number" id="fps_limit" value="2.0" min="0.1" step="0.1" />
+            <input type="number" id="fps_limit" value="6" min="0.1" step="0.1" />
           </div>
         </div>
 
@@ -155,8 +193,12 @@
         </div>
 
         <div class="row" style="margin-top:10px;">
+          <button class="secondary" id="btnApplyRecommended">Применить рекомендуемые</button>
           <button class="secondary" id="btnSaveConfig">Save config</button>
           <button class="secondary" id="btnTestSnapshot">Test snapshot</button>
+        </div>
+        <div class="muted" style="margin-top:10px;line-height:1.5;">
+          <strong>Рекомендуемые:</strong> source_type=snapshot · snapshot ISAPI канал <code>101</code> · auth_type=digest · poll_interval_ms=500 · fps_limit=2 · timeout_ms=5000 · verify_ssl=off для HTTP.
         </div>
 
         <div style="margin-top:14px; font-weight:650;">Last collected samples</div>
@@ -181,18 +223,108 @@
     const cameraName = document.getElementById('camera_name');
     const sourceType = document.getElementById('source_type');
     const snapshotUrl = document.getElementById('snapshot_url');
+    const streamUrl = document.getElementById('stream_url');
     const username = document.getElementById('username');
     const password = document.getElementById('password');
+    const clearAuth = document.getElementById('clear_auth');
+    const authType = document.getElementById('auth_type');
+    const verifySsl = document.getElementById('verify_ssl');
     const pollIntervalMs = document.getElementById('poll_interval_ms');
     const fpsLimit = document.getElementById('fps_limit');
     const timeoutMs = document.getElementById('timeout_ms');
     const reconnectBackoffMs = document.getElementById('reconnect_backoff_ms');
     const btnTestSnapshot = document.getElementById('btnTestSnapshot');
+    const btnApplyRecommended = document.getElementById('btnApplyRecommended');
 
     const colSummary = document.getElementById('colSummary');
     const colList = document.getElementById('colList');
+    const camRows = document.getElementById('camRows');
+    const btnAddEmpty = document.getElementById('btnAddEmpty');
+    const btnAddClone = document.getElementById('btnAddClone');
 
     let timer = null;
+    let frameTimer = null;
+    let lastFrameObjectUrl = null;
+
+    let lastOverlay = null;
+
+    function layoutOverlayCanvas() {
+      const r = frame.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(r.width));
+      const h = Math.max(1, Math.floor(r.height));
+      if (overlay.width !== w || overlay.height !== h) {
+        overlay.width = w;
+        overlay.height = h;
+      }
+    }
+
+    function drawLiveOverlay(ov) {
+      layoutOverlayCanvas();
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      if (!ov || !ov.people || !ov.people.length) return;
+      const nw = frame.naturalWidth || ov.width || 1;
+      const nh = frame.naturalHeight || ov.height || 1;
+      const sx = (frame.clientWidth || nw) / nw;
+      const sy = (frame.clientHeight || nh) / nh;
+      for (const p of ov.people) {
+        const b = p.bbox;
+        if (!Array.isArray(b) || b.length !== 4) continue;
+        const maxB = Math.max(b[0], b[1], b[2], b[3]);
+        const normLike = maxB <= 1.5;
+        const x1 = normLike ? b[0] * nw * sx : b[0] * sx;
+        const y1 = normLike ? b[1] * nh * sy : b[1] * sy;
+        const x2 = normLike ? b[2] * nw * sx : b[2] * sx;
+        const y2 = normLike ? b[3] * nh * sy : b[3] * sy;
+        const role = p.role || (p.person_id ? 'employee' : (p.candidate_id ? 'candidate' : 'unknown'));
+        ctx.strokeStyle = role === 'employee' ? 'rgba(52, 211, 153, 0.95)' : role === 'candidate' ? 'rgba(250, 204, 21, 0.95)' : 'rgba(148, 163, 184, 0.92)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        const name = String(p.display_name || '?');
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(x1, Math.max(0, y1 - 20), ctx.measureText(name).width + 10, 20);
+        ctx.fillStyle = '#fff';
+        ctx.font = '13px system-ui';
+        ctx.fillText(name, x1 + 4, Math.max(14, y1 - 5));
+      }
+    }
+
+    async function refreshPreviewFrame() {
+      try {
+        const [fr, ov] = await Promise.all([
+          fetch('/v1/ipcam/frame.jpg?t=' + Date.now(), { cache: 'no-store' }),
+          fetch('/v1/ipcam/live_overlay.json', { cache: 'no-store' }).then((x) => x.json()).catch(() => null),
+        ]);
+        if (fr.ok) {
+          const blob = await fr.blob();
+          if (lastFrameObjectUrl) URL.revokeObjectURL(lastFrameObjectUrl);
+          lastFrameObjectUrl = URL.createObjectURL(blob);
+          frame.src = lastFrameObjectUrl;
+        }
+        if (ov) {
+          lastOverlay = ov;
+          drawLiveOverlay(ov);
+        }
+      } catch (_) {}
+    }
+
+    frame.addEventListener('load', () => drawLiveOverlay(lastOverlay));
+    window.addEventListener('resize', () => drawLiveOverlay(lastOverlay));
+
+    function startFramePump() {
+      if (frameTimer) return;
+      frameTimer = setInterval(() => {
+        refreshPreviewFrame();
+      }, 120);
+    }
+
+    function stopFramePump() {
+      if (frameTimer) clearInterval(frameTimer);
+      frameTimer = null;
+      if (lastFrameObjectUrl) {
+        URL.revokeObjectURL(lastFrameObjectUrl);
+        lastFrameObjectUrl = null;
+      }
+    }
     const lastCollected = [];
     let lastCollectStats = null;
 
@@ -202,8 +334,112 @@
       return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
- 
+    async function loadCamerasBar() {
+      if (!camRows) return;
+      try {
+        const r = await fetch('/v1/ipcam/cameras');
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data) {
+          camRows.innerHTML = '<span class="muted">Не удалось загрузить /v1/ipcam/cameras</span>';
+          return;
+        }
+        const active = data.active_camera_id;
+        const list = data.cameras || [];
+        if (!list.length) {
+          camRows.innerHTML = '<span class="muted">Список пуст</span>';
+          return;
+        }
+        camRows.innerHTML = list.map((c) => {
+          const id = String(c.camera_id || '');
+          const isAct = id === active;
+          const name = esc(c.camera_name || '—');
+          const st = esc(c.source_type || '');
+          const hasSnap = !!(c.snapshot_url && String(c.snapshot_url).trim());
+          const hasStr = !!(c.stream_url && String(c.stream_url).trim());
+          const ind = `<span class="muted" style="font-size:11px;">http ${hasSnap ? '●' : '○'} · rtsp ${hasStr ? '●' : '○'}</span>`;
+          return `<div class="item" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              ${isAct ? '<span class="pill ok">активна</span>' : '<span class="pill">ожидает</span>'}
+              <strong>${esc(id)}</strong>
+              <span class="muted">${name}</span>
+              <span class="pill">${st}</span>
+              ${ind}
+            </div>
+            <div class="row" style="margin:0;">
+              <button type="button" class="secondary selcam" data-cid="${esc(id)}">Выбрать</button>
+              <button type="button" class="secondary delcam" data-cid="${esc(id)}" ${list.length < 2 ? 'disabled' : ''}>Удалить</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (e) {
+        camRows.innerHTML = '<span class="muted">' + esc(String(e)) + '</span>';
+      }
+    }
 
+    if (camRows) {
+      camRows.addEventListener('click', async (ev) => {
+        const t = ev.target;
+        if (!(t instanceof HTMLElement)) return;
+        const sel = t.closest('.selcam');
+        const del = t.closest('.delcam');
+        if (sel && sel.dataset.cid) {
+          try {
+            const fd = new FormData();
+            fd.append('camera_id', sel.dataset.cid);
+            const r = await fetch('/v1/ipcam/cameras/select', { method: 'POST', body: fd });
+            if (!r.ok) throw new Error(await r.text());
+            await loadCamerasBar();
+            await loadConfigAndStatus();
+          } catch (e) {
+            setStatus(String(e));
+          }
+        }
+        if (del && del.dataset.cid && !del.disabled) {
+          if (!confirm('Удалить камеру ' + del.dataset.cid + '?')) return;
+          try {
+            const r = await fetch('/v1/ipcam/cameras/' + encodeURIComponent(del.dataset.cid), { method: 'DELETE' });
+            if (!r.ok) throw new Error(await r.text());
+            await loadCamerasBar();
+            await loadConfigAndStatus();
+          } catch (e) {
+            setStatus(String(e));
+          }
+        }
+      });
+    }
+
+    if (btnAddEmpty) {
+      btnAddEmpty.addEventListener('click', async () => {
+        try {
+          const fd = new FormData();
+          fd.append('clone_active', 'false');
+          fd.append('camera_name', 'Новая камера');
+          const r = await fetch('/v1/ipcam/cameras/add', { method: 'POST', body: fd });
+          if (!r.ok) throw new Error(await r.text());
+          await loadCamerasBar();
+          await loadConfigAndStatus();
+        } catch (e) {
+          setStatus(String(e));
+        }
+      });
+    }
+    if (btnAddClone) {
+      btnAddClone.addEventListener('click', async () => {
+        try {
+          const fd = new FormData();
+          fd.append('clone_active', 'true');
+          fd.append('camera_name', 'Копия');
+          const r = await fetch('/v1/ipcam/cameras/add', { method: 'POST', body: fd });
+          if (!r.ok) throw new Error(await r.text());
+          await loadCamerasBar();
+          await loadConfigAndStatus();
+        } catch (e) {
+          setStatus(String(e));
+        }
+      });
+    }
+
+ 
     function renderCollected() {
       colList.innerHTML = '';
       const items = lastCollected.slice(-12).reverse();
@@ -278,13 +514,18 @@
       cameraName.value = cfg.camera_name || '';
       sourceType.value = cfg.source_type || 'snapshot';
       snapshotUrl.value = cfg.snapshot_url || '';
+      streamUrl.value = cfg.stream_url || '';
       username.value = cfg.username || '';
       password.value = cfg.password || '';
-      pollIntervalMs.value = String(cfg.poll_interval_ms || 1000);
-      fpsLimit.value = String(cfg.fps_limit || 2.0);
+      clearAuth.checked = false;
+      authType.value = cfg.auth_type || 'auto';
+      verifySsl.checked = cfg.verify_ssl !== false;
+      pollIntervalMs.value = String(cfg.poll_interval_ms ?? 250);
+      fpsLimit.value = String(cfg.fps_limit ?? 6);
       timeoutMs.value = String(cfg.timeout_ms || 2500);
       reconnectBackoffMs.value = String(cfg.reconnect_backoff_ms || 1500);
       await loadStatus();
+      await loadCamerasBar();
     }
 
     async function loadStatus() {
@@ -302,6 +543,9 @@
       const running = sess && sess.status === 'running';
       btnStart.disabled = !!running;
       btnStop.disabled = !running;
+      if (running) startFramePump();
+      else if (lf) startFramePump();
+      else stopFramePump();
       setStatus(
         `ipcam: ${st}` +
         (lf ? `\nlast_frame_at: ${lf}` : '') +
@@ -313,8 +557,8 @@
         (lpm != null ? `\nlast_processing_ms: ${lpm.toFixed(1)}` : '') +
         (sess ? `\nsession: ${sess.session_id} status=${sess.status} saved_total=${sess.saved_total} new_candidates=${sess.new_candidates} rejected_quality=${sess.rejected_quality} rejected_duplicate=${sess.rejected_duplicate}` : '\nsession: none')
       );
-      if (lf) {
-        frame.src = `/v1/ipcam/frame.jpg?t=${Date.now()}`;
+      if (lf || running) {
+        refreshPreviewFrame();
       }
       lastCollectStats = sess ? {
         saved: sess.saved_total,
@@ -338,9 +582,12 @@
       setStatus(`Started: ${data.session_id}`);
       if (timer) clearInterval(timer);
       timer = setInterval(() => loadStatus().catch(() => {}), 800);
+      startFramePump();
+      loadStatus().catch(() => {});
     }
 
     function stop() {
+      stopFramePump();
       if (timer) clearInterval(timer);
       timer = null;
       btnStart.disabled = false;
@@ -353,16 +600,56 @@
     btnStart.addEventListener('click', () => start().catch((e) => setStatus(String(e))));
     btnStop.addEventListener('click', () => stop());
     btnReloadPeople.addEventListener('click', () => loadConfigAndStatus().catch((e) => setStatus(String(e))));
+    function deriveIsapiSnapshotFromRtsp(rtspUrl) {
+      const s = String(rtspUrl || '').trim();
+      if (!s) return '';
+      try {
+        const u = new URL(s.replace(/^rtsp/i, 'http'));
+        const m = s.match(/\/[Cc]hannels\/(\d+)/);
+        const ch = m ? m[1] : '101';
+        const host = u.hostname;
+        const port = u.port && u.port !== '554' ? `:${u.port}` : '';
+        return `http://${host}${port}/ISAPI/Streaming/channels/${ch}/picture`;
+      } catch (_) {
+        return '';
+      }
+    }
+
+    btnApplyRecommended.addEventListener('click', () => {
+      sourceType.value = 'snapshot';
+      let su = (streamUrl.value || '').trim();
+      if (!su || !su.toLowerCase().startsWith('rtsp')) {
+        su = 'rtsp://10.20.167.251:554/Streaming/Channels/101';
+      } else if (su.includes('/Channels/102')) {
+        su = su.replace('/Channels/102', '/Channels/101');
+      } else if (su && !su.includes('/Channels/')) {
+        su = su.replace(/\/?$/, '/Streaming/Channels/101');
+      }
+      streamUrl.value = su;
+      snapshotUrl.value = deriveIsapiSnapshotFromRtsp(su);
+      pollIntervalMs.value = '500';
+      fpsLimit.value = '2';
+      timeoutMs.value = '5000';
+      reconnectBackoffMs.value = '1500';
+      authType.value = 'digest';
+      verifySsl.checked = false;
+      setStatus('Рекомендуемые (HTTP snapshot) подставлены. Save config → Test snapshot → Start collect.');
+    });
+
     btnSaveConfig.addEventListener('click', async () => {
       const fd = new FormData();
       fd.append('camera_id', (cameraId.value || '').trim());
       fd.append('camera_name', (cameraName.value || '').trim());
       fd.append('source_type', (sourceType.value || 'snapshot'));
       fd.append('snapshot_url', (snapshotUrl.value || '').trim());
+      fd.append('stream_url', (streamUrl.value || '').trim());
       fd.append('username', (username.value || '').trim());
       fd.append('password', (password.value || '').trim());
-      fd.append('poll_interval_ms', String(pollIntervalMs.value || '1000'));
-      fd.append('fps_limit', String(fpsLimit.value || '2.0'));
+      fd.append('clear_auth', clearAuth.checked ? 'true' : 'false');
+      fd.append('auth_type', (authType.value || 'auto').trim());
+      fd.append('verify_ssl', verifySsl.checked ? 'true' : 'false');
+      fd.append('poll_interval_ms', String(pollIntervalMs.value || '250'));
+      fd.append('fps_limit', String(fpsLimit.value || '6'));
       fd.append('timeout_ms', String(timeoutMs.value || '2500'));
       fd.append('reconnect_backoff_ms', String(reconnectBackoffMs.value || '1500'));
       setStatus('Saving config...');
@@ -370,6 +657,11 @@
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(`Save failed: ${r.status}\n${JSON.stringify(data, null, 2)}`);
       setStatus('Config saved.');
+      if (clearAuth.checked) {
+        username.value = '';
+        password.value = '';
+        clearAuth.checked = false;
+      }
       await loadConfigAndStatus();
     });
 

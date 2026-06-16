@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AtomAI — Vision Demo</title>
+  <title>AtomAI — обзор</title>
   <link rel="icon" href="/favicon.ico" />
   <style>
     :root {
@@ -12,21 +12,6 @@
       color: #e8edf7;
     }
     body { margin: 0; }
-    header {
-      padding: 14px 18px;
-      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
-      background: rgba(14, 20, 32, 0.75);
-      backdrop-filter: blur(10px);
-      position: sticky;
-      top: 0;
-    }
-    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
-    .brand { display:flex; align-items:center; gap:10px; }
-    .brand img { height: 22px; width: auto; display:block; }
-    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
-    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
-    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; font-weight: 650; }
-    nav a:hover { text-decoration: underline; }
     main { max-width: 1100px; margin: 22px auto; padding: 0 16px 26px; }
     .hero { display:flex; gap: 16px; align-items:flex-start; justify-content:space-between; flex-wrap: wrap; }
     .hero h1 { font-size: 18px; margin: 0; font-weight: 850; }
@@ -63,18 +48,22 @@
 <body>
   <header>
     <div class="row">
-      <div class="brand">
+      <a class="demo-brand" href="/demo">
         <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
         <div>
           <div class="title">AtomAI</div>
-          <div class="sub">Vision Service Demo</div>
+          <div class="sub">Обзор</div>
         </div>
-      </div>
-      <nav>
-        <a href="/demo/people">People</a>
-        <a href="/demo/identify">Identify / Observe</a>
-        <a href="/demo/webcam">Webcam</a>
-        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </a>
+      <nav class="demo-nav" aria-label="Разделы интерфейса">
+        <a href="/demo" aria-current="page">Обзор</a>
+        <a href="/demo/cameras">Камеры</a>
+        <a href="/demo/employees">Сотрудники</a>
+        <a href="/demo/live">Монитор</a>
+        <a href="/demo/unknowns">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+        <a href="/demo/identify">Отладка</a>
+        <a class="demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">API</a>
       </nav>
     </div>
   </header>
@@ -82,42 +71,58 @@
   <main>
     <div class="hero">
       <div>
-        <h1>AtomAI — локальный пилот сборщика датасета</h1>
-        <p>Цель: на ноутбуке собрать кандидатов (temporary people), накопить лучшие webp-снимки и потом вручную подписать их как сотрудников (first_name/last_name/job_title), с merge/reject и экспортом.</p>
+        <h1>AtomAI — пилот: камеры, сотрудники, поток</h1>
+        <p>Сначала подключаем камеру и при необходимости включаем сбор кадров. Сотрудников заносим отдельно — чтобы позже на мониторе подсвечивать известных. Все остальные лица копятся как неизвестные: смотрим снимки и позже указываем, кто это (расширенная разметка — отдельная страница).</p>
       </div>
     </div>
 
     <div class="grid">
       <div class="card">
-        <h2>1) Webcam (Collect)</h2>
-        <p>Настройте IP-камеру (snapshot URL), нажмите Start collect, чтобы сервис начал автоматически создавать кандидатов и сохранять отобранные webp-снимки.</p>
-        <a href="/demo/webcam">Open IP Camera</a>
+        <h2>Камеры</h2>
+        <p>Подключение одной или нескольких IP-камер (snapshot / RTSP), переключение активной, Start collect.</p>
+        <a href="/demo/cameras">Открыть камеры</a>
       </div>
       <div class="card">
-        <h2>2) Candidates (Label/Merge)</h2>
-        <p>Откройте список кандидатов: превью лучших фото, статус, разметка (label), merge и reject. Есть export JSON/CSV.</p>
-        <a href="/demo/people">Open Candidates</a>
+        <h2>Сотрудники</h2>
+        <p>Кто занесён в базу распознавания: список и добавление по фото. Детекция «на лету» — следующий шаг.</p>
+        <a href="/demo/employees">Открыть сотрудников</a>
       </div>
       <div class="card">
-        <h2>3) Identify / Observe (debug)</h2>
-        <p>Отладочная страница: загрузка изображения и запуск identify/observe, чтобы видеть bbox/observations/presence.</p>
-        <a class="secondary" href="/demo/identify">Open Debug</a>
+        <h2>Монитор</h2>
+        <p>Поток с камеры: рамки и подписи для известных после разметки; неизвестные — в отдельном разделе.</p>
+        <a href="/demo/live">Открыть монитор</a>
+      </div>
+      <div class="card">
+        <h2>Неизвестные</h2>
+        <p>Сохранённые снимки «чужих» лиц с камеры: просмотр по карточкам. Имена и merge — в расширенном режиме.</p>
+        <a href="/demo/unknowns">Открыть неизвестных</a>
+      </div>
+      <div class="card">
+        <h2>Разметка и экспорт</h2>
+        <p>ФИО, merge, «в систему», CSV/JSON — для оператора, когда нужен полный набор действий.</p>
+        <a class="secondary" href="/demo/people">Расширенный режим</a>
+      </div>
+      <div class="card">
+        <h2>Отладка API</h2>
+        <p>Проверка identify / observe на загруженном кадре.</p>
+        <a class="secondary" href="/demo/identify">Отладка</a>
       </div>
     </div>
 
     <div class="steps">
       <div class="card">
         <h2>Инструкция оператору</h2>
-        <p class="mono">1) Webcam → Start → pipeline=Collect
-2) Походить 2–5 людям перед камерой (в UI видно saved/rejected/new candidates)
-3) People → Collected candidates → Open/Label/Merge/Reject
-4) Export CSV (only=labeled) → забрать в main project</p>
+        <p class="mono">1) Камеры — URL и при необходимости Start collect
+2) Сотрудники — кто в базе (+ фото)
+3) Неизвестные — просмотр снимков «чужих»
+4) Монитор — поток и подписи (после доработки логики)
+5) Расширенный режим — ФИО, merge, экспорт CSV</p>
       </div>
       <div class="card">
         <h2>Текущее хранилище</h2>
         <div class="mono" id="storageBox">Loading...</div>
         <div style="margin-top:10px;" class="mono" id="countsBox"></div>
-        <a class="secondary" href="/docs" target="_blank" rel="noreferrer">Open OpenAPI</a>
+        <a class="secondary demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">OpenAPI</a>
       </div>
     </div>
   </main>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AtomAI — Identify / Observe</title>
+  <title>AtomAI — отладка API</title>
   <link rel="icon" href="/favicon.ico" />
   <style>
     :root {
@@ -12,21 +12,6 @@
       color: #e8edf7;
     }
     body { margin: 0; }
-    header {
-      padding: 14px 18px;
-      border-bottom: 1px solid rgba(159, 182, 255, 0.18);
-      background: rgba(14, 20, 32, 0.75);
-      backdrop-filter: blur(10px);
-      position: sticky;
-      top: 0;
-    }
-    header .row { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
-    .brand { display:flex; align-items:center; gap:10px; }
-    .brand img { height: 22px; width: auto; display:block; }
-    .brand .title { font-weight: 800; letter-spacing: 0.2px; }
-    .brand .sub { color:#9aa7be; font-size: 12px; margin-top: 2px; }
-    nav a { color: #9db6ff; text-decoration: none; margin-right: 10px; }
-    nav a:hover { text-decoration: underline; }
     main { max-width: 1200px; margin: 16px auto; padding: 0 16px 24px; }
     h1 { font-size: 16px; margin: 0; font-weight: 650; }
     .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; }
@@ -65,19 +50,22 @@
 <body>
   <header>
     <div class="row">
-      <div class="brand">
+      <a class="demo-brand" href="/demo">
         <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
         <div>
           <div class="title">AtomAI</div>
           <div class="sub">Identify / Observe</div>
         </div>
-      </div>
-      <nav>
-        <a href="/demo">Home</a>
-        <a href="/demo/people">People</a>
-        <a href="/demo/identify">Identify / Observe</a>
-        <a href="/demo/webcam">Webcam</a>
-        <a href="/docs" target="_blank" rel="noreferrer">Docs</a>
+      </a>
+      <nav class="demo-nav" aria-label="Разделы интерфейса">
+        <a href="/demo">Обзор</a>
+        <a href="/demo/cameras">Камеры</a>
+        <a href="/demo/employees">Сотрудники</a>
+        <a href="/demo/live">Монитор</a>
+        <a href="/demo/unknowns">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+        <a href="/demo/identify" aria-current="page">Отладка</a>
+        <a class="demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">API</a>
       </nav>
     </div>
   </header>

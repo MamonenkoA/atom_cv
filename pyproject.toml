@@ -1,0 +1,35 @@
+[tool.ruff]
+# Single shared config for all Python services in the repo
+# (backend = Django, vision-service = FastAPI/CV, llm-service = FastAPI/Ollama).
+line-length = 120
+target-version = "py311"
+extend-exclude = [
+    ".venv",
+    "**/migrations",
+    "**/__pycache__",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort (import ordering)
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+]
+ignore = [
+    "E501",  # line length is enforced softly by the formatter, not the linter
+    "B008",  # FastAPI relies on function calls in argument defaults (Depends/File/Form)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Django settings legitimately use star-imports / module-level mutation patterns.
+"backend/config/settings.py" = ["F405", "F403"]
+# Test files may keep unused fixtures/imports for clarity.
+"**/tests/*" = ["F811"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

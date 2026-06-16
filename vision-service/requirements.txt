@@ -5,3 +5,8 @@ ultralytics>=8.3.0
 opencv-python-headless>=4.10.0
 numpy>=1.26.0
 requests>=2.23.0
+# Used directly by app/identity.py (ResNet18 embedder). Also pulled in transitively
+# by ultralytics, but pinned explicitly here for reproducible installs.
+torch>=2.0.0
+torchvision>=0.15.0
+Pillow>=10.0.0

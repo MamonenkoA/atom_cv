@@ -245,6 +245,33 @@ class IdentityStore:
         )
 
 
+def expand_bbox_norm(bbox_norm: dict, *, margin: float = 0.08) -> dict:
+    """Расширить нормализованный bbox на долю ширины/высоты (кадр по краям)."""
+    if not bbox_norm:
+        return bbox_norm
+    try:
+        x1 = float(bbox_norm["x1"])
+        y1 = float(bbox_norm["y1"])
+        x2 = float(bbox_norm["x2"])
+        y2 = float(bbox_norm["y2"])
+    except (KeyError, TypeError, ValueError):
+        return bbox_norm
+    if x2 <= x1 or y2 <= y1:
+        return bbox_norm
+    m = float(max(0.0, margin))
+    w = x2 - x1
+    h = y2 - y1
+    dx = w * m * 0.5
+    dy = h * m * 0.5
+    nx1 = max(0.0, x1 - dx)
+    ny1 = max(0.0, y1 - dy)
+    nx2 = min(1.0, x2 + dx)
+    ny2 = min(1.0, y2 + dy)
+    if nx2 <= nx1 or ny2 <= ny1:
+        return bbox_norm
+    return {"x1": nx1, "y1": ny1, "x2": nx2, "y2": ny2}
+
+
 def crop_from_bbox_norm(image_bgr: np.ndarray, bbox_norm: dict) -> np.ndarray:
     h, w = image_bgr.shape[:2]
     x1 = int(max(0, min(w - 1, round(float(bbox_norm["x1"]) * w))))

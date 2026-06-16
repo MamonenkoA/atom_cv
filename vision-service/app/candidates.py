@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,28 @@ from uuid import uuid4
 
 import cv2
 import numpy as np
+
+
+def _upscale_for_archive(image_bgr: np.ndarray) -> np.ndarray:
+    """Увеличивает очень мелкие кропы перед сохранением (субпоток RTSP → меньше «лесенки» в превью)."""
+    if image_bgr is None or getattr(image_bgr, "size", 0) == 0:
+        return image_bgr
+    min_side = int(os.environ.get("CANDIDATE_SAMPLE_MIN_SHORT_PX", "240") or 240)
+    max_long = int(os.environ.get("CANDIDATE_SAMPLE_MAX_LONG_PX", "1280") or 1280)
+    if min_side <= 0:
+        return image_bgr
+    h, w = image_bgr.shape[:2]
+    if min(h, w) >= min_side:
+        return image_bgr
+    scale = float(min_side) / float(max(1, min(h, w)))
+    nw = max(1, int(round(w * scale)))
+    nh = max(1, int(round(h * scale)))
+    long_side = max(nw, nh)
+    if max_long > 0 and long_side > max_long:
+        s2 = max_long / float(long_side)
+        nw = max(1, int(round(nw * s2)))
+        nh = max(1, int(round(nh * s2)))
+    return cv2.resize(image_bgr, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
 
 
 @dataclass(frozen=True)
@@ -123,6 +146,81 @@ class CandidateStore:
             return None, sim
         return records[best_idx], sim
 
+    @staticmethod
+    def max_cross_similarity(emb_a: np.ndarray, emb_b: np.ndarray) -> float:
+        mat_a = np.asarray(emb_a, dtype=np.float32)
+        mat_b = np.asarray(emb_b, dtype=np.float32)
+        if mat_a.size == 0 or mat_b.size == 0:
+            return 0.0
+        if mat_a.ndim == 1:
+            mat_a = mat_a.reshape(1, -1)
+        if mat_b.ndim == 1:
+            mat_b = mat_b.reshape(1, -1)
+        mat_a = mat_a / (np.linalg.norm(mat_a, axis=1, keepdims=True) + 1e-8)
+        mat_b = mat_b / (np.linalg.norm(mat_b, axis=1, keepdims=True) + 1e-8)
+        return float(np.max(mat_a @ mat_b.T))
+
+    def find_similar_to(
+        self,
+        candidate_id: str,
+        *,
+        min_similarity: float = 0.86,
+        limit: int = 8,
+        include_merged: bool = False,
+        status_filter: str | None = None,
+    ) -> list[tuple[CandidateRecord, float]]:
+        cid = str(candidate_id or "").strip()
+        if not cid:
+            return []
+        with self._lock:
+            src = self._records.get(cid)
+            if src is None or src.embeddings.size == 0:
+                return []
+            records = list(self._records.values())
+        if not include_merged:
+            records = [r for r in records if str(r.status) not in {"merged", "rejected"}]
+        if status_filter:
+            sf = str(status_filter).strip().lower()
+            records = [r for r in records if str(r.status) == sf]
+        out: list[tuple[CandidateRecord, float]] = []
+        for r in records:
+            if r.candidate_id == cid or r.embeddings.size == 0:
+                continue
+            sim = self.max_cross_similarity(src.embeddings, r.embeddings)
+            if sim >= float(min_similarity):
+                out.append((r, sim))
+        out.sort(key=lambda x: x[1], reverse=True)
+        return out[: max(1, int(limit))]
+
+    def list_similar_pairs(
+        self,
+        *,
+        min_similarity: float = 0.86,
+        status_filter: str | None = "unlabeled",
+        max_candidates: int = 80,
+        max_pairs: int = 40,
+        include_merged: bool = False,
+    ) -> list[tuple[str, str, float]]:
+        with self._lock:
+            records = list(self._records.values())
+        if not include_merged:
+            records = [r for r in records if str(r.status) not in {"merged", "rejected"}]
+        if status_filter:
+            sf = str(status_filter).strip().lower()
+            records = [r for r in records if str(r.status) == sf]
+        records = [r for r in records if r.embeddings.size > 0]
+        records.sort(key=lambda r: r.updated_at, reverse=True)
+        records = records[: max(2, int(max_candidates))]
+        pairs: list[tuple[str, str, float]] = []
+        for i in range(len(records)):
+            for j in range(i + 1, len(records)):
+                a, b = records[i], records[j]
+                sim = self.max_cross_similarity(a.embeddings, b.embeddings)
+                if sim >= float(min_similarity):
+                    pairs.append((a.candidate_id, b.candidate_id, sim))
+        pairs.sort(key=lambda x: x[2], reverse=True)
+        return pairs[: max(0, int(max_pairs))]
+
     def match_or_create(
         self,
         embedding: np.ndarray,
@@ -205,6 +303,38 @@ class CandidateStore:
                 first_name=fn,
                 last_name=ln,
                 job_title=jt,
+                best_face_score=existing.best_face_score,
+                best_match_score=existing.best_match_score,
+                last_match_score=existing.last_match_score,
+                last_seen_at=existing.last_seen_at,
+                merged_into=existing.merged_into,
+            )
+            self._records[cid] = out
+            self._write_profile_locked(out)
+            self._save_locked()
+            return out
+
+    def link_person_id(self, candidate_id: str, *, person_id: str, updated_at: str) -> CandidateRecord | None:
+        cid = str(candidate_id or "").strip()
+        pid = str(person_id or "").strip()
+        ts = str(updated_at or "").strip()
+        if not cid or not pid or not ts:
+            return None
+        with self._lock:
+            existing = self._records.get(cid)
+            if existing is None:
+                return None
+            out = CandidateRecord(
+                candidate_id=existing.candidate_id,
+                embeddings=existing.embeddings,
+                created_at=existing.created_at,
+                updated_at=ts,
+                source_camera_id=existing.source_camera_id,
+                status=existing.status,
+                person_id=pid,
+                first_name=existing.first_name,
+                last_name=existing.last_name,
+                job_title=existing.job_title,
                 best_face_score=existing.best_face_score,
                 best_match_score=existing.best_match_score,
                 last_match_score=existing.last_match_score,
@@ -387,7 +517,14 @@ class CandidateStore:
             if int(min_interval_ms) > 0 and now_ms - last_ms < int(min_interval_ms):
                 return None
 
-            if embedding is not None and rec.embeddings is not None and rec.embeddings.size > 0:
+            existing = list(self._samples_by_candidate.get(cid, []))
+            # Первый снимок: эмбеддинг только что попал в rec — dedupe давал sim≈1 и блокировал все фото.
+            if (
+                embedding is not None
+                and len(existing) > 0
+                and rec.embeddings is not None
+                and rec.embeddings.size > 0
+            ):
                 emb = np.asarray(embedding, dtype=np.float32)
                 emb = emb / (float(np.linalg.norm(emb) + 1e-8))
                 mat = np.asarray(rec.embeddings, dtype=np.float32)
@@ -396,7 +533,6 @@ class CandidateStore:
                 if float(np.max(sims)) >= float(dedupe_similarity):
                     return None
 
-            existing = list(self._samples_by_candidate.get(cid, []))
             existing.sort(key=lambda s: float(s.score))
             if len(existing) >= int(max_samples):
                 worst = existing[0]
@@ -413,10 +549,13 @@ class CandidateStore:
             person_rel = str((rel_dir / f"{sid}_person.webp").as_posix())
             face_rel = str((rel_dir / f"{sid}_face.webp").as_posix()) if face_bgr is not None else None
 
-            if not self._write_webp_locked(self.db_path.parent / person_rel, person_bgr):
+            person_save = _upscale_for_archive(person_bgr)
+            face_save = _upscale_for_archive(face_bgr) if face_bgr is not None else None
+
+            if not self._write_webp_locked(self.db_path.parent / person_rel, person_save):
                 return None
-            if face_bgr is not None and face_rel is not None:
-                self._write_webp_locked(self.db_path.parent / face_rel, face_bgr)
+            if face_save is not None and face_rel is not None:
+                self._write_webp_locked(self.db_path.parent / face_rel, face_save)
 
             sample = CandidateSample(
                 sample_id=sid,
@@ -582,7 +721,10 @@ class CandidateStore:
         }
         profile_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def _write_webp_locked(self, path: Path, image_bgr: np.ndarray, *, quality: int = 86) -> bool:
+    def _write_webp_locked(self, path: Path, image_bgr: np.ndarray, *, quality: int | None = None) -> bool:
+        if quality is None:
+            quality = int(os.environ.get("CANDIDATE_WEBP_QUALITY", "93") or 93)
+        quality = max(40, min(100, int(quality)))
         ok, buf = cv2.imencode(".webp", image_bgr, [int(cv2.IMWRITE_WEBP_QUALITY), int(quality)])
         if not ok:
             return False

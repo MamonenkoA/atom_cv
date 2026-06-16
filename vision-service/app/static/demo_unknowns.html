@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — неизвестные</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: #0b0f16;
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    .page { max-width: 1400px; margin: 0 auto; padding: 12px 16px 40px; }
+    .top-bar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      padding: 14px 16px; margin-bottom: 14px;
+      background: rgba(14, 20, 32, 0.9);
+      border: 1px solid rgba(159, 182, 255, 0.16);
+      border-radius: 14px;
+    }
+    .top-bar input[type="search"] {
+      flex: 1; min-width: 180px;
+      padding: 9px 12px; border-radius: 10px;
+      border: 1px solid rgba(159, 182, 255, 0.2);
+      background: rgba(8, 12, 22, 0.9); color: inherit; font: inherit;
+    }
+    .top-bar select {
+      padding: 9px 10px; border-radius: 10px;
+      border: 1px solid rgba(159, 182, 255, 0.2);
+      background: rgba(8, 12, 22, 0.9); color: inherit; font: inherit;
+    }
+    .sim-ctrl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9aa7be; }
+    .sim-ctrl input[type="range"] { width: 100px; }
+    .btn {
+      font: inherit; font-weight: 650; padding: 9px 14px;
+      border-radius: 10px; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-ghost { background: rgba(20, 30, 50, 0.8); border-color: rgba(159, 182, 255, 0.2); color: #d6def0; }
+    .btn-primary { background: #2a5bff; border-color: #4a7bff; color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #7a5518, #c48a28); color: #fff; border-color: #e0a040; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 400px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
+    .panel {
+      background: rgba(14, 20, 32, 0.75);
+      border: 1px solid rgba(159, 182, 255, 0.14);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      background: rgba(10, 16, 28, 0.8);
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .card:hover { border-color: rgba(120, 150, 220, 0.45); }
+    .card.on { border-color: #3b7dff; box-shadow: 0 0 0 1px rgba(59, 125, 255, 0.4); }
+    .card.has-sim { outline: 2px solid rgba(245, 197, 66, 0.5); outline-offset: 1px; }
+    .card img { width: 100%; height: 120px; object-fit: cover; display: block; background: #060a10; }
+    .card .cap { padding: 8px; font-size: 11px; }
+    .card .cap strong { display: block; font-size: 12px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: #9aa7be; margin-right: 4px; }
+    .badge.warn { color: #f5c542; background: rgba(245, 197, 66, 0.12); }
+    .badge.ok { color: #7ee2a8; background: rgba(30, 120, 60, 0.15); }
+    .detail-empty { color: #9aa7be; font-size: 14px; padding: 40px 16px; text-align: center; }
+    .hero-img {
+      width: 100%; max-height: 280px; object-fit: contain;
+      border-radius: 12px; background: #060a10;
+      border: 1px solid rgba(159, 182, 255, 0.12);
+    }
+    .similar-block { margin-top: 16px; }
+    .similar-block h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+    .sim-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 12px;
+      background: rgba(8, 12, 22, 0.85);
+      border: 1px solid rgba(159, 182, 255, 0.1);
+    }
+    .sim-row img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; cursor: pointer; }
+    .sim-pct {
+      font-size: 18px; font-weight: 800; text-align: center;
+      color: #fde68a; min-width: 52px;
+    }
+    .sim-pct.high { color: #86efac; }
+    .pairs-box {
+      margin-top: 14px; padding: 12px;
+      border-radius: 12px;
+      background: rgba(8, 12, 22, 0.6);
+      border: 1px solid rgba(159, 182, 255, 0.1);
+      max-height: 200px; overflow-y: auto;
+      font-size: 12px;
+    }
+    .pair-line {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+    }
+    .pair-line:hover { background: rgba(42, 91, 255, 0.08); }
+    .form-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(159, 182, 255, 0.1); }
+    .form-block label { display: block; font-size: 11px; color: #9aa7be; margin: 8px 0 4px; }
+    .form-block input, .form-block select {
+      width: 100%; box-sizing: border-box; padding: 8px 10px;
+      border-radius: 8px; border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(8, 12, 22, 0.9); color: inherit; font: inherit;
+    }
+    .msg { font-size: 12px; color: #9aa7be; margin-top: 8px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+    .hidden { display: none !important; }
+    .count-pill {
+      font-size: 12px; color: #9aa7be;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(42, 91, 255, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <a class="demo-brand" href="/demo">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div><div class="title">AtomAI</div><div class="sub">Неизвестные с камеры</div></div>
+      </a>
+      <nav class="demo-nav">
+        <a href="/demo">Обзор</a>
+        <a href="/demo/cameras">Камеры</a>
+        <a href="/demo/live">Монитор</a>
+        <a href="/demo/unknowns" aria-current="page">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <div class="top-bar">
+      <input type="search" id="search" placeholder="Поиск по имени или id…" />
+      <select id="sort">
+        <option value="new">Сначала новые</option>
+        <option value="samples">Больше фото</option>
+      </select>
+      <select id="filterSt">
+        <option value="all">Все</option>
+        <option value="unlabeled" selected>Без подписи</option>
+        <option value="labeled">С подписью</option>
+      </select>
+      <div class="sim-ctrl" title="Порог сходства лиц (эмбеддинги)">
+        <span>Сходство</span>
+        <input type="range" id="simRange" min="80" max="95" value="88" />
+        <strong id="simVal">88%</strong>
+      </div>
+      <button type="button" class="btn btn-ghost" id="btnReload">Обновить</button>
+      <button type="button" class="btn btn-gold" id="btnScanPairs">Скан пары</button>
+      <span class="count-pill" id="countPill">—</span>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <div id="grid" class="grid"></div>
+        <p id="gridEmpty" class="detail-empty hidden">Нет карточек. Включите Collect на <a href="/demo/cameras" style="color:#9db6ff">Камеры</a>.</p>
+      </div>
+
+      <aside class="panel" id="detailPanel">
+        <div id="detailEmpty" class="detail-empty">
+          Выберите человека слева.<br><br>
+          <span style="font-size:12px;">Похожие ищутся по <strong>эмбеддингам лица</strong>, не по догадкам LLM.</span>
+        </div>
+        <div id="detailBody" class="hidden">
+          <img id="heroImg" class="hero-img" alt="" />
+          <div style="margin-top:8px;font-size:11px;color:#9aa7be;">
+            <code id="dId"></code>
+            <span id="dMeta"></span>
+          </div>
+
+          <div class="similar-block">
+            <h3>Похожие <span id="simCount" class="badge warn">0</span></h3>
+            <p class="msg" id="simHint" style="margin-top:0;">Загрузка…</p>
+            <div id="simList"></div>
+          </div>
+
+          <div class="form-block">
+            <strong style="font-size:13px;">Подпись</strong>
+            <label for="fFirst">Имя</label>
+            <input id="fFirst" />
+            <label for="fLast">Фамилия</label>
+            <input id="fLast" />
+            <label for="fJob">Должность</label>
+            <input id="fJob" />
+            <button type="button" class="btn btn-primary" id="btnSave" style="width:100%;margin-top:10px;">Сохранить → Сотрудники</button>
+            <p class="msg hidden" id="saveMsg"></p>
+          </div>
+
+          <div class="form-block">
+            <strong style="font-size:13px;">Привязать к сотруднику</strong>
+            <select id="selPerson"><option value="">— выберите —</option></select>
+            <button type="button" class="btn btn-ghost" id="btnLink" style="width:100%;margin-top:8px;">Привязать</button>
+          </div>
+        </div>
+
+        <details class="pairs-box" id="pairsDetails" style="margin-top:14px;">
+          <summary style="cursor:pointer;font-weight:650;color:#b8c6df;">Все пары дубликатов (скан)</summary>
+          <div id="pairsList" style="margin-top:8px;"></div>
+        </details>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let all = [];
+    let selected = null;
+    let heroUrl = '';
+    let similarIds = new Set();
+    let pairSet = new Set();
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function title(c, i) {
+      const lb = c.label || {};
+      const n = `${lb.first_name || ''} ${lb.last_name || ''}`.trim();
+      return n || `#${i + 1}`;
+    }
+
+    function minSim() {
+      return parseInt($('simRange').value, 10) / 100;
+    }
+
+    function filtered() {
+      const q = ($('search').value || '').trim().toLowerCase();
+      const st = $('filterSt').value;
+      let list = all.filter((c) => {
+        if (st === 'unlabeled' && c.status !== 'unlabeled') return false;
+        if (st === 'labeled' && c.status !== 'labeled') return false;
+        if (!q) return true;
+        const lb = c.label || {};
+        const blob = `${c.candidate_id} ${lb.first_name || ''} ${lb.last_name || ''}`.toLowerCase();
+        return blob.includes(q);
+      });
+      const sort = $('sort').value;
+      if (sort === 'samples') {
+        list.sort((a, b) => (b.samples_count || 0) - (a.samples_count || 0));
+      } else {
+        list.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+      }
+      return list;
+    }
+
+    function renderGrid() {
+      const list = filtered();
+      $('countPill').textContent = `${list.length} карточек`;
+      $('grid').innerHTML = '';
+      $('gridEmpty').classList.toggle('hidden', list.length > 0);
+      list.forEach((c, i) => {
+        const cid = c.candidate_id;
+        const prev = (c.preview_urls && c.preview_urls[0]) || '';
+        const el = document.createElement('div');
+        el.className = 'card' + (cid === selected ? ' on' : '') + (similarIds.has(cid) || pairSet.has(cid) ? ' has-sim' : '');
+        el.innerHTML = `
+          ${prev ? `<img src="${esc(prev)}" alt="" loading="lazy" />` : '<div style="height:120px;background:#111;display:flex;align-items:center;justify-content:center;font-size:11px;color:#555;">нет фото</div>'}
+          <div class="cap">
+            <strong>${esc(title(c, i))}</strong>
+            <span class="badge ${c.status === 'labeled' ? 'ok' : 'warn'}">${esc(c.status)}</span>
+            <span class="badge">${c.samples_count || 0} фото</span>
+          </div>`;
+        el.addEventListener('click', () => select(cid));
+        $('grid').appendChild(el);
+      });
+    }
+
+    async function loadSimilar(cid) {
+      const ms = minSim();
+      $('simHint').textContent = 'Поиск по эмбеддингам…';
+      $('simList').innerHTML = '';
+      similarIds = new Set();
+      try {
+        const r = await fetch(`/v1/candidates/${encodeURIComponent(cid)}/similar?min_similarity=${ms}&limit=6`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(JSON.stringify(data));
+        const matches = data.similar || [];
+        $('simCount').textContent = String(matches.length);
+        $('simHint').textContent = matches.length
+          ? `Сходство ≥${Math.round(ms * 100)}% по лицам. Сверьте фото и нажмите «Слить», если это один человек.`
+          : 'Похожих не найдено — скорее всего новый человек.';
+        $('simList').innerHTML = '';
+        if (!matches.length) return;
+        for (const m of matches) {
+          similarIds.add(m.candidate_id);
+          const pct = Math.round((m.similarity || 0) * 100);
+          const row = document.createElement('div');
+          row.className = 'sim-row';
+          row.innerHTML = `
+            <img src="${esc(heroUrl)}" alt="выбранный" title="Текущий" />
+            <div class="sim-pct ${pct >= 90 ? 'high' : ''}">${pct}%</div>
+            <img src="${esc(m.preview_url || '')}" alt="похожий" data-jump="${esc(m.candidate_id)}" />
+            <button type="button" class="btn btn-gold" data-merge="${esc(m.candidate_id)}">Слить →</button>
+          `;
+          row.querySelector('[data-jump]')?.addEventListener('click', () => select(m.candidate_id));
+          row.querySelector('[data-merge]')?.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            await mergeInto(m.candidate_id, cid);
+          });
+          $('simList').appendChild(row);
+        }
+        renderGrid();
+      } catch (e) {
+        $('simHint').textContent = String(e);
+      }
+    }
+
+    async function select(cid) {
+      selected = cid;
+      renderGrid();
+      $('detailEmpty').classList.add('hidden');
+      $('detailBody').classList.remove('hidden');
+      $('dId').textContent = cid;
+      const r = await fetch('/v1/candidates/' + encodeURIComponent(cid));
+      const data = await r.json();
+      if (!r.ok) return;
+      const cand = data.candidate || {};
+      $('dMeta').textContent = ` · ${cand.status} · ${cand.samples_count || 0} фото`;
+      const lb = cand.label || {};
+      $('fFirst').value = lb.first_name || '';
+      $('fLast').value = lb.last_name || '';
+      $('fJob').value = lb.job_title || '';
+      const samples = data.samples || data.best_samples || [];
+      heroUrl = (samples[0] && samples[0].person_url) || (cand.preview_urls && cand.preview_urls[0]) || '';
+      $('heroImg').src = heroUrl;
+      await loadSimilar(cid);
+    }
+
+    async function mergeInto(src, dst) {
+      if (!confirm(`Слить\n${src.slice(0, 20)}…\nв\n${dst.slice(0, 20)}…?`)) return;
+      const fd = new FormData();
+      fd.append('src_candidate_id', src);
+      fd.append('dst_candidate_id', dst);
+      const r = await fetch('/v1/candidates/merge', { method: 'POST', body: fd });
+      if (!r.ok) { alert(await r.text()); return; }
+      await load();
+      if (selected === src) selected = dst;
+      await select(dst);
+    }
+
+    async function scanPairs() {
+      $('pairsList').innerHTML = 'Скан…';
+      pairSet = new Set();
+      const ms = minSim();
+      try {
+        const r = await fetch(`/v1/candidates/similar_pairs?min_similarity=${ms}&status=unlabeled&max_candidates=60&max_pairs=25`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(JSON.stringify(data));
+        const pairs = data.pairs || [];
+        if (!pairs.length) {
+          $('pairsList').innerHTML = '<div class="msg">Пар не найдено. Понизьте порог или соберите больше кадров.</div>';
+          return;
+        }
+        $('pairsDetails').open = true;
+        $('pairsList').innerHTML = pairs.map((p) => {
+          pairSet.add(p.candidate_id_a);
+          pairSet.add(p.candidate_id_b);
+          const pct = Math.round(p.similarity * 100);
+          return `<div class="pair-line" data-a="${esc(p.candidate_id_a)}" data-b="${esc(p.candidate_id_b)}">
+            <span>${esc(p.candidate_id_a.slice(0, 10))}… ↔ ${esc(p.candidate_id_b.slice(0, 10))}…</span>
+            <strong style="color:#fde68a">${pct}%</strong>
+          </div>`;
+        }).join('');
+        $('pairsList').querySelectorAll('.pair-line').forEach((el) => {
+          el.addEventListener('click', () => select(el.getAttribute('data-a')));
+        });
+        renderGrid();
+      } catch (e) {
+        $('pairsList').textContent = String(e);
+      }
+    }
+
+    async function loadPeople() {
+      const r = await fetch('/v1/people');
+      const data = await r.json();
+      if (!r.ok) return;
+      $('selPerson').innerHTML = '<option value="">— выберите —</option>';
+      (data.people || []).forEach((p) => {
+        const o = document.createElement('option');
+        o.value = p.person_id;
+        o.textContent = `${p.label} (${p.person_id})`;
+        $('selPerson').appendChild(o);
+      });
+    }
+
+    async function load() {
+      const r = await fetch('/v1/candidates?include_merged=0&limit=300&preview=3');
+      const data = await r.json();
+      all = (r.ok && data.candidates) ? data.candidates : [];
+      renderGrid();
+      if (selected && all.some((c) => c.candidate_id === selected)) {
+        await select(selected);
+      } else {
+        selected = null;
+        $('detailEmpty').classList.remove('hidden');
+        $('detailBody').classList.add('hidden');
+      }
+    }
+
+    $('simRange').addEventListener('input', () => {
+      $('simVal').textContent = $('simRange').value + '%';
+      if (selected) loadSimilar(selected);
+    });
+    $('search').addEventListener('input', renderGrid);
+    $('sort').addEventListener('change', renderGrid);
+    $('filterSt').addEventListener('change', renderGrid);
+    $('btnReload').addEventListener('click', load);
+    $('btnScanPairs').addEventListener('click', scanPairs);
+    $('btnSave').addEventListener('click', async () => {
+      if (!selected) return;
+      const fd = new FormData();
+      fd.append('first_name', $('fFirst').value);
+      fd.append('last_name', $('fLast').value);
+      fd.append('job_title', $('fJob').value);
+      const r = await fetch('/v1/candidates/' + encodeURIComponent(selected) + '/label', { method: 'POST', body: fd });
+      const msg = $('saveMsg');
+      msg.classList.remove('hidden');
+      msg.textContent = r.ok ? 'Сохранено.' : await r.text();
+      if (r.ok) load();
+    });
+    $('btnLink').addEventListener('click', async () => {
+      if (!selected || !$('selPerson').value) return;
+      const fd = new FormData();
+      fd.append('target_person_id', $('selPerson').value);
+      const r = await fetch('/v1/candidates/' + encodeURIComponent(selected) + '/promote_to_person', { method: 'POST', body: fd });
+      alert(r.ok ? 'Привязано' : await r.text());
+      if (r.ok) load();
+    });
+
+    loadPeople();
+    load();
+  </script>
+</body>
+</html>

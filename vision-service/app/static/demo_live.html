@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — монитор</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    main { max-width: 1280px; margin: 16px auto; padding: 0 16px 32px; }
+    h1 { font-size: 17px; margin: 0 0 8px; font-weight: 750; }
+    .muted { color: #9aa7be; font-size: 13px; line-height: 1.45; margin-bottom: 14px; }
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(159, 182, 255, 0.22);
+      background: rgba(11, 18, 31, 0.85);
+    }
+    #liveFeed {
+      display: block;
+      width: 100%;
+      height: auto;
+      vertical-align: top;
+    }
+    #overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(11, 18, 31, 0.72);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      color: #cdd7ea;
+    }
+    .rowlinks { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .rowlinks a {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #2a5bff;
+      border: 1px solid #3a6bff;
+      color: white;
+      text-decoration: none;
+      font-weight: 650;
+      font-size: 13px;
+    }
+    .rowlinks a.secondary {
+      background: rgba(16, 26, 43, 0.85);
+      border-color: rgba(159, 182, 255, 0.25);
+      color: #d6def0;
+    }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <a class="demo-brand" href="/demo">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">Монитор</div>
+        </div>
+      </a>
+      <nav class="demo-nav" aria-label="Разделы интерфейса">
+        <a href="/demo">Обзор</a>
+        <a href="/demo/cameras">Камеры</a>
+        <a href="/demo/employees">Сотрудники</a>
+        <a href="/demo/live" aria-current="page">Монитор</a>
+        <a href="/demo/unknowns">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+        <a href="/demo/identify">Отладка</a>
+        <a class="demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Живой монитор</h1>
+    <p class="muted">
+      Картинка — <code>/v1/ipcam/frame.jpg</code>. Рамки и подписи приходят из <code>/v1/ipcam/live_overlay.json</code> только после обработки кадра детектором: на странице <strong>Камеры</strong> нажмите <strong>Start collect</strong> и подождите несколько секунд (первый запуск YOLO может быть долгим). Если внизу <code>people: 0</code> — overlay ещё пустой или люди ниже порога уверенности.
+      Цвет рамки: <strong style="color:#6ee7b7">зелёный</strong> — сотрудник из базы (кандидат связан с <code>person_id</code> после «в систему»), <strong style="color:#fcd34d">жёлтый</strong> — кандидат без записи в базе людей, <strong style="color:#94a3b8">серый</strong> — детекция без привязки к кандидату. Подпись на рамке для сотрудника берётся из базы людей (как при enroll).
+    </p>
+
+    <div class="stage" id="stage">
+      <img id="liveFeed" alt="live" />
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="rowlinks">
+      <a href="/demo/cameras">Камеры и сбор</a>
+      <a class="secondary" href="/demo/unknowns">Неизвестные (снимки)</a>
+    </div>
+    <div class="status" id="status">Загрузка…</div>
+  </main>
+
+  <script>
+    const img = document.getElementById('liveFeed');
+    const canvas = document.getElementById('overlay');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const stage = document.getElementById('stage');
+
+    let lastOv = null;
+    let lastFrameObjectUrl = null;
+
+    function layoutCanvas() {
+      const r = stage.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(r.width));
+      const h = Math.max(1, Math.floor(r.height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+
+    function drawOverlay(ov) {
+      layoutCanvas();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!ov || !ov.people || !ov.width || !ov.height) return;
+      const nw = img.naturalWidth || ov.width;
+      const nh = img.naturalHeight || ov.height;
+      const dispW = img.clientWidth || nw;
+      const dispH = img.clientHeight || nh;
+      const sx = dispW / nw;
+      const sy = dispH / nh;
+
+      for (const p of ov.people) {
+        const b = p.bbox;
+        if (!Array.isArray(b) || b.length !== 4) continue;
+        const maxB = Math.max(b[0], b[1], b[2], b[3]);
+        const normLike = maxB <= 1.5;
+        const x1 = normLike ? b[0] * nw * sx : b[0] * sx;
+        const y1 = normLike ? b[1] * nh * sy : b[1] * sy;
+        const x2 = normLike ? b[2] * nw * sx : b[2] * sx;
+        const y2 = normLike ? b[3] * nh * sy : b[3] * sy;
+        const role = p.role || (p.person_id ? 'employee' : (p.candidate_id ? 'candidate' : 'unknown'));
+        let stroke;
+        if (role === 'employee') stroke = 'rgba(52, 211, 153, 0.95)';
+        else if (role === 'candidate') stroke = 'rgba(250, 204, 21, 0.95)';
+        else stroke = 'rgba(148, 163, 184, 0.92)';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+        const name = String(p.display_name || '?');
+        const job = p.job_title ? String(p.job_title) : '';
+        const sub = p.track_id != null ? ` id${p.track_id}` : '';
+        const roleRu = role === 'employee' ? 'сотрудник (база)' : role === 'candidate' ? 'кандидат' : 'не в базе';
+
+        ctx.font = 'bold 15px system-ui, sans-serif';
+        const tw = Math.max(
+          ctx.measureText(name).width,
+          ctx.measureText(roleRu).width,
+          job ? ctx.measureText(job.slice(0, 48)).width : 0,
+        ) + 10;
+        const th = 18 + 14 + (job ? 14 : 0) + 6;
+        const boxTop = Math.max(0, y1 - th);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(x1, boxTop, tw, th);
+
+        let ly = boxTop + 16;
+        ctx.font = 'bold 15px system-ui, sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(name, x1 + 5, ly);
+        ly += 14;
+        ctx.font = '11px system-ui, sans-serif';
+        ctx.fillStyle = role === 'employee' ? '#86efac' : role === 'candidate' ? '#fde68a' : '#cbd5e1';
+        ctx.fillText(roleRu, x1 + 5, ly);
+        if (job) {
+          ly += 14;
+          ctx.font = '12px system-ui';
+          ctx.fillStyle = '#c4e4ff';
+          ctx.fillText(job.slice(0, 48), x1 + 5, ly);
+        }
+        ctx.font = '11px ui-monospace';
+        ctx.fillStyle = 'rgba(200,220,255,0.7)';
+        ctx.fillText(sub, x1 + 5, y2 + 14);
+      }
+    }
+
+    async function tick() {
+      layoutCanvas();
+      try {
+        const [fr, ovr] = await Promise.all([
+          fetch('/v1/ipcam/frame.jpg?t=' + Date.now(), { cache: 'no-store' }),
+          fetch('/v1/ipcam/live_overlay.json', { cache: 'no-store' }).then((x) => x.json()),
+        ]);
+        lastOv = ovr;
+        if (fr.ok) {
+          const blob = await fr.blob();
+          if (lastFrameObjectUrl) URL.revokeObjectURL(lastFrameObjectUrl);
+          lastFrameObjectUrl = URL.createObjectURL(blob);
+          img.src = lastFrameObjectUrl;
+        }
+        const t = ovr.updated_at || '—';
+        const people = ovr.people || [];
+        const ow = ovr.width || img.naturalWidth || 0;
+        const oh = ovr.height || img.naturalHeight || 0;
+        const n = people.length;
+        let nEmp = 0, nCand = 0, nUnk = 0;
+        for (const p of people) {
+          const role = p.role || (p.person_id ? 'employee' : (p.candidate_id ? 'candidate' : 'unknown'));
+          if (role === 'employee') nEmp++;
+          else if (role === 'candidate') nCand++;
+          else nUnk++;
+        }
+        let stLine = '';
+        try {
+          const st = await fetch('/v1/ipcam/status', { cache: 'no-store' }).then((x) => x.json());
+          const sess = st && st.session;
+          const run = sess && sess.status === 'running';
+          stLine = `collect: ${run ? 'running' : 'off'}  processed: ${st.frames_processed ?? '?'}\n`;
+          if (!run) stLine += '⚠ рамки только при Start collect на странице Камеры\n';
+        } catch (_) {}
+        statusEl.textContent =
+          stLine +
+          `overlay: ${t}\n` +
+          `size: ${ow}x${oh}  people: ${n}  (сотрудник ${nEmp} / кандидат ${nCand} / не в базе ${nUnk})\n` +
+          (img.complete && img.naturalWidth ? `img: ${img.naturalWidth}x${img.naturalHeight}` : 'img: …');
+      } catch (e) {
+        statusEl.textContent = String(e);
+      }
+      drawOverlay(lastOv);
+    }
+
+    img.addEventListener('load', () => drawOverlay(lastOv));
+    window.addEventListener('resize', () => drawOverlay(lastOv));
+
+    setInterval(tick, 180);
+    tick();
+  </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AtomAI — сотрудники</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #13213a 0%, #0b0f16 55%, #070a10 100%);
+      color: #e8edf7;
+    }
+    body { margin: 0; }
+    main { max-width: 1000px; margin: 16px auto; padding: 0 16px 32px; }
+    .layout { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(14, 20, 32, 0.72);
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h1 { font-size: 17px; margin: 0 0 8px; font-weight: 750; }
+    h2 { font-size: 15px; margin: 0 0 8px; font-weight: 700; }
+    .muted { color: #9aa7be; font-size: 13px; line-height: 1.5; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; color: #b8c6df; }
+    input[type="text"], input[type="file"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(11, 18, 31, 0.72);
+      color: #e8edf7;
+      font: inherit;
+    }
+    button {
+      margin-top: 14px;
+      background: #2a5bff;
+      border: 1px solid #3a6bff;
+      color: white;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 650;
+      font: inherit;
+    }
+    button.secondary {
+      background: rgba(16, 26, 43, 0.72);
+      border-color: rgba(159, 182, 255, 0.18);
+      color: #d6def0;
+    }
+    .people-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    .people-table th,
+    .people-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(159, 182, 255, 0.12);
+      text-align: left;
+      vertical-align: top;
+    }
+    .people-table th { color: #b8c6df; font-weight: 650; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cdd7ea; }
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(159, 182, 255, 0.18);
+      background: rgba(11, 18, 31, 0.72);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .row-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  </style>
+  <link rel="stylesheet" href="/static/assets/demo.css" />
+</head>
+<body>
+  <header>
+    <div class="row">
+      <a class="demo-brand" href="/demo">
+        <img src="/static/assets/atomai-logo.svg" alt="AtomAI" />
+        <div>
+          <div class="title">AtomAI</div>
+          <div class="sub">База сотрудников</div>
+        </div>
+      </a>
+      <nav class="demo-nav" aria-label="Разделы интерфейса">
+        <a href="/demo">Обзор</a>
+        <a href="/demo/cameras">Камеры</a>
+        <a href="/demo/employees" aria-current="page">Сотрудники</a>
+        <a href="/demo/live">Монитор</a>
+        <a href="/demo/unknowns">Неизвестные</a>
+        <a href="/demo/people">Разметка</a>
+        <a href="/demo/identify">Отладка</a>
+        <a class="demo-nav__ext" href="/docs" target="_blank" rel="noreferrer">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <p class="muted" style="max-width: 720px; margin: 0 0 16px;">
+      Список из <code>/v1/people</code>: кто есть в базе для распознавания. Можно добавить фото вручную или подписать кандидата на странице
+      <a href="/demo/unknowns">Неизвестные</a> (ФИО) — он попадёт сюда автоматически с эмбеддингами с камеры.
+    </p>
+    <div class="layout">
+      <section class="card">
+        <h1>Сотрудники в базе</h1>
+        <div class="row-actions">
+          <button type="button" class="secondary" id="btnReload">Обновить список</button>
+        </div>
+        <div id="tableWrap"></div>
+        <div class="status" id="listStatus" style="display:none;"></div>
+      </section>
+
+      <section class="card">
+        <h2>Добавить сотрудника</h2>
+        <p class="muted">На фото должен быть человек (YOLO вырежет крупнейшую фигуру). Можно несколько снимков одного человека.</p>
+        <label for="label">Подпись / ФИО в системе</label>
+        <input type="text" id="label" placeholder="Например: Иванов Иван" autocomplete="name" />
+        <label for="files">Фотографии</label>
+        <input type="file" id="files" accept="image/*" multiple />
+        <button type="button" id="btnEnroll">Добавить в базу</button>
+        <div class="status" id="enrollStatus">Готово к загрузке.</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const tableWrap = document.getElementById('tableWrap');
+    const listStatus = document.getElementById('listStatus');
+    const enrollStatus = document.getElementById('enrollStatus');
+    const btnReload = document.getElementById('btnReload');
+    const btnEnroll = document.getElementById('btnEnroll');
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    async function loadPeople() {
+      listStatus.style.display = 'none';
+      try {
+        const r = await fetch('/v1/people');
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data || !Array.isArray(data.people)) {
+          tableWrap.innerHTML = '<p class="muted">Не удалось загрузить /v1/people</p>';
+          return;
+        }
+        const rows = data.people;
+        if (!rows.length) {
+          tableWrap.innerHTML = '<p class="muted">Пока никого нет. Добавьте первого сотрудника справа.</p>';
+          return;
+        }
+        const body = rows
+          .map(
+            (p) => `
+          <tr>
+            <td><strong>${esc(p.label || '—')}</strong></td>
+            <td><code>${esc(p.person_id)}</code></td>
+            <td>${p.sample_count != null ? esc(String(p.sample_count)) : '—'}</td>
+          </tr>`
+          )
+          .join('');
+        tableWrap.innerHTML = `
+          <table class="people-table">
+            <thead><tr><th>Подпись</th><th>person_id</th><th>Снимков</th></tr></thead>
+            <tbody>${body}</tbody>
+          </table>`;
+      } catch (e) {
+        listStatus.textContent = String(e);
+        listStatus.style.display = 'block';
+      }
+    }
+
+    btnReload.addEventListener('click', () => loadPeople());
+    btnEnroll.addEventListener('click', async () => {
+      const label = document.getElementById('label').value.trim();
+      const files = document.getElementById('files').files;
+      if (!label) {
+        enrollStatus.textContent = 'Укажите подпись / ФИО.';
+        return;
+      }
+      if (!files || !files.length) {
+        enrollStatus.textContent = 'Выберите хотя бы один файл изображения.';
+        return;
+      }
+      enrollStatus.textContent = 'Загрузка…';
+      const fd = new FormData();
+      fd.append('label', label);
+      for (let i = 0; i < files.length; i++) fd.append('files', files[i]);
+      try {
+        const r = await fetch('/v1/people/enroll', { method: 'POST', body: fd });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          enrollStatus.textContent = `Ошибка ${r.status}: ${JSON.stringify(data, null, 2)}`;
+          return;
+        }
+        enrollStatus.textContent = `Ок: ${data.person?.label || label}\nperson_id: ${data.person?.person_id || ''}\nснимков в эмбеддинге: ${data.person?.sample_count ?? ''}`;
+        document.getElementById('files').value = '';
+        await loadPeople();
+      } catch (e) {
+        enrollStatus.textContent = String(e);
+      }
+    });
+
+    loadPeople();
+  </script>
+</body>
+</html>

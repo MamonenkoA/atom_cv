@@ -27,6 +27,8 @@ Demo UI: http://127.0.0.1:8002/demo
 - Через UI: `/demo/webcam` → `snapshot_url` (+ optional username/password) → `Save config`
 - В UI доступны параметры:
   - `camera_id`
+  - `auth_type` (auto/basic/digest)
+  - `verify_ssl` (true/false)
   - `poll_interval_ms`, `fps_limit`
   - `timeout_ms`
   - `reconnect_backoff_ms`
@@ -38,12 +40,19 @@ Demo UI: http://127.0.0.1:8002/demo
 - Быстрая проверка URL без запуска сессии: кнопка `Test snapshot` (делает одиночный запрос кадра).
 - Через переменные окружения:
   - `IPCAM_SNAPSHOT_URL`
+  - `IPCAM_STREAM_URL` — полный RTSP URL (см. ниже), если `source_type=rtsp`
   - `IPCAM_USER`, `IPCAM_PASS`
+  - `IPCAM_AUTH_TYPE` (auto/basic/digest)
+  - `IPCAM_VERIFY_SSL` (1/0)
   - `IPCAM_POLL_INTERVAL_MS`, `IPCAM_FPS_LIMIT`
   - `IPCAM_TIMEOUT_MS`, `IPCAM_RECONNECT_BACKOFF_MS`
 
+**RTSP (HiWatch / Hikvision и совместимые):** в UI `/demo/webcam` выберите `source_type` = `rtsp`, укажите `stream_url`, например основной поток:
+`rtsp://USER:PASS@10.20.167.251:554/Streaming/Channels/101`  
+субпоток (меньше битрейт): `.../Streaming/Channels/102`.  
+Логин/пароль можно не дублировать в URL — тогда заполните `username` / `password`, сервис подставит их в RTSP. Захват идёт через OpenCV (FFmpeg), по умолчанию **TCP** (`rtsp_transport;tcp`). Ноутбук и камера должны быть в одной доступной сети (как в браузере по `http://10.20.167.251/...`).
+
 Если камера не отвечает:
-- Проверьте, что `snapshot_url` открывается с ноутбука в браузере и возвращает JPEG/PNG кадр.
 - Нажмите `Test snapshot` и смотрите `last_error` (HTTP код/timeout/decode failed).
 - При временных обрывах будет `reconnecting`; после исправления URL можно снова нажать `Start collect` без рестарта сервиса.
 - Конфиг сохраняется в `vision-service\data\ipcam_config.json` и остаётся редактируемым.
@@ -57,6 +66,13 @@ Demo UI: http://127.0.0.1:8002/demo
 Экспорт (для переноса в main project):
 - JSON: `GET /v1/candidates_export?only=all|labeled`
 - CSV: `GET /v1/candidates_export.csv?only=all|labeled`
+
+### LLM assistant (отдельный сервис)
+Локальный слой review/аналитики поверх пилота — **не заменяет CV**, только подсказки оператору:
+- Репозиторий: `llm-service/` (порт **8010** по умолчанию)
+- Endpoints: `POST /analyze-candidate`, `POST /summarize-session`, `POST /suggest-merge`
+- Demo: `/demo/people` → кнопки **AI Review**, **Summarize session**, **Suggest duplicates**
+- Запуск: см. `llm-service/README.md` (нужны **Ollama** + работающий vision-service на `:8002`)
 
 Ограничения пилота:
 - Это не production attendance analytics и не CRM; сбор ориентирован на датасет для последующей разметки.

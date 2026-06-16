@@ -12,9 +12,9 @@ from ultralytics import YOLO
 
 from app.schemas import (
     BBoxNorm,
+    CounterSummary,
     CountEvent,
     CountResponseV1,
-    CounterSummary,
     DetectionItem,
     InferenceResponseV1,
     LineNorm,

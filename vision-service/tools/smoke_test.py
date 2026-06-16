@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import io
-import sys
 
 import requests
 from PIL import Image

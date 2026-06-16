@@ -32,18 +32,91 @@ body {
 }
 
 header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
   background: rgba(14, 20, 32, 0.72);
   backdrop-filter: blur(12px);
 }
 
-nav a {
-  color: var(--accent2);
-  font-weight: 750;
+header .row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
 
-nav a:hover {
+.demo-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.demo-brand:hover .title {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.demo-brand img {
+  height: 22px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
+}
+
+.demo-brand .title {
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.demo-brand .sub {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.demo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.demo-nav a {
+  color: var(--accent2);
+  text-decoration: none;
+  font-weight: 650;
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.demo-nav a:hover {
+  background: rgba(99, 132, 255, 0.12);
+  border-color: rgba(159, 182, 255, 0.22);
+  text-decoration: none;
+}
+
+.demo-nav a[aria-current="page"] {
+  background: rgba(42, 91, 255, 0.24);
+  border-color: rgba(159, 182, 255, 0.38);
+  color: var(--text);
+  font-weight: 780;
+}
+
+.demo-nav a.demo-nav__ext::after {
+  content: " ↗";
+  font-size: 0.82em;
+  opacity: 0.72;
 }
 
 main {
